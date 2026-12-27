@@ -1,0 +1,6 @@
+{
+  "name": "Hitung Mundur Tahun Baru — Hotel Ciputra",
+  "description": "Tampilan hitungan mundur malam tahun baru layar penuh untuk Hotel Ciputra lengkap dengan animasi kembang api interaktif, musik latar, dan latar foto hotel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
