@@ -10,6 +10,8 @@ import {
   Sparkles,
   Timer,
   Play,
+  ExternalLink,
+  Send,
 } from 'lucide-react';
 import {
   HOTEL_PHOTO_PRESETS,
@@ -39,6 +41,12 @@ interface SettingsDrawerProps {
   onPreviewCelebration: () => void;
   onExitTestMode: () => void;
   onTestFireworksSalvo: () => void;
+  isTvConnected: boolean;
+  autoSyncToTv: boolean;
+  onToggleAutoSyncToTv: (enabled: boolean) => void;
+  onPushToTv: () => void;
+  onFireSalvoOnTv: () => void;
+  lastPushNotice: string | null;
 }
 
 const INTENSITY_OPTIONS: Array<{ id: FireworkIntensity; label: string }> = [
@@ -66,6 +74,12 @@ export function SettingsDrawer({
   onPreviewCelebration,
   onExitTestMode,
   onTestFireworksSalvo,
+  isTvConnected,
+  autoSyncToTv,
+  onToggleAutoSyncToTv,
+  onPushToTv,
+  onFireSalvoOnTv,
+  lastPushNotice,
 }: SettingsDrawerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSlotIdRef = useRef<string | null>(null);
@@ -145,7 +159,71 @@ export function SettingsDrawer({
         </div>
 
         <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
-          {/* Section 0: Mode Pengujian (Test Controls) */}
+          {/* Section 0: Layar Present (Dual-Screen TV Output) */}
+          <section className="space-y-3" aria-labelledby="present-section-title">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="present-section-title" className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
+                Layar Present (TV)
+              </h3>
+              <span className="text-[11px] font-medium text-[#E5DFD2]/85">
+                {isTvConnected ? 'Tab TV terhubung' : 'Belum ada tab TV'}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-[#E5DFD2]/85">
+              Buka tampilan bersih di tab baru untuk digeser ke layar TV lalu tekan <span className="font-medium text-[#F8F4EC]">F11</span> atau <span className="font-medium text-[#F8F4EC]">F</span>.
+            </p>
+            <div className="space-y-2">
+              <a
+                href="?mode=present"
+                target="_blank"
+                rel="noopener"
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-sm border border-[#E5C87B] bg-[#D4AF37]/25 px-4 py-2 text-sm font-medium text-[#FFFBF0] transition-colors hover:bg-[#D4AF37]/40 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+              >
+                <ExternalLink className="h-4 w-4 text-[#F3DC99]" />
+                <span>Buka Tab Present (TV)</span>
+              </a>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onPushToTv}
+                  className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#F8F4EC]/25 px-3 py-2 text-xs font-medium text-[#F8F4EC] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  <Send className="h-3.5 w-3.5 text-[#E5C87B]" />
+                  <span>Tampilkan ke TV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onFireSalvoOnTv}
+                  className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#F8F4EC]/25 px-3 py-2 text-xs font-medium text-[#F8F4EC] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#E5C87B]" />
+                  <span>Kembang Api TV</span>
+                </button>
+              </div>
+
+              <label className="flex min-h-[38px] cursor-pointer items-center justify-between gap-3 pt-1 text-xs text-[#E5DFD2]">
+                <span>Sinkronkan perubahan otomatis ke TV</span>
+                <input
+                  type="checkbox"
+                  checked={autoSyncToTv}
+                  onChange={(e) => onToggleAutoSyncToTv(e.target.checked)}
+                  className="h-4 w-4 accent-[#D4AF37]"
+                />
+              </label>
+
+              {lastPushNotice && (
+                <p className="text-xs text-[#E5C87B]">{lastPushNotice}</p>
+              )}
+              <p className="text-[11px] leading-relaxed text-[#C7C2B6]/85">
+                Buka kedua tab di browser yang sama agar sinkron real-time. Untuk audio acara, putar musik dari tab Operator ini.
+              </p>
+            </div>
+          </section>
+
+          <hr className="border-[#F8F4EC]/12" />
+
+          {/* Section 1: Mode Pengujian (Test Controls) */}
           <section className="space-y-3" aria-labelledby="testing-section-title">
             <h3 id="testing-section-title" className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
               Mode Pengujian Acara

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { CountdownDisplay } from './components/CountdownDisplay';
 import { FireworksCanvas, type FireworksCanvasHandle } from './components/FireworksCanvas';
+import { PresentView } from './components/PresentView';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import {
   DEFAULT_SETTINGS,
@@ -23,8 +24,25 @@ import {
 } from './utils/countdown';
 import { loadSettings, resetSettingsStorage, saveSettings } from './utils/storage';
 import { compressImageFile } from './utils/imageCompress';
+import {
+  buildPresentSnapshot,
+  createPresentTransport,
+  isPresentModeUrl,
+  type PresentStateSnapshot,
+  type PresentTransport,
+} from './utils/presentSync';
 
 export default function App() {
+  const isPresentMode =
+    typeof window !== 'undefined' && isPresentModeUrl(window.location.search);
+
+  if (isPresentMode) {
+    return <PresentView />;
+  }
+  return <OperatorApp />;
+}
+
+function OperatorApp() {
   const [settings, setSettings] = useState<CountdownSettings>(() => {
     const loaded = loadSettings();
     if (typeof window !== 'undefined') {
@@ -53,9 +71,17 @@ export default function App() {
   const [customAudioName, setCustomAudioName] = useState<string | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [isTvConnected, setIsTvConnected] = useState(false);
+  const [autoSyncToTv, setAutoSyncToTv] = useState(false);
+  const [lastPushNotice, setLastPushNotice] = useState<string | null>(null);
 
   const fireworksRef = useRef<FireworksCanvasHandle | null>(null);
   const audioRef = useRef<GalaAudioEngine | null>(null);
+  const transportRef = useRef<PresentTransport | null>(null);
+  const syncSeqRef = useRef(0);
+  const lastTvAliveRef = useRef(0);
+  const publishedSnapshotRef = useRef<PresentStateSnapshot | null>(null);
+  const pushNoticeTimerRef = useRef<number | null>(null);
 
   // Initialize audio engine once
   useEffect(() => {
@@ -95,6 +121,98 @@ export default function App() {
       );
     }
   }, [settings]);
+
+  // Dual-screen BroadcastChannel transport for TV Present tab (?mode=present)
+  useEffect(() => {
+    const transport = createPresentTransport((msg) => {
+      if (msg.type === 'TV_ALIVE') {
+        lastTvAliveRef.current = Date.now();
+        setIsTvConnected(true);
+      } else if (msg.type === 'TV_BYE') {
+        lastTvAliveRef.current = 0;
+        setIsTvConnected(false);
+      } else if (msg.type === 'REQUEST_SYNC') {
+        lastTvAliveRef.current = Date.now();
+        setIsTvConnected(true);
+        const snapshotToSend = publishedSnapshotRef.current;
+        if (snapshotToSend) {
+          transport.post({ type: 'SYNC_STATE', payload: snapshotToSend });
+        }
+      }
+    });
+    transportRef.current = transport;
+
+    const statusTimer = window.setInterval(() => {
+      if (lastTvAliveRef.current > 0 && Date.now() - lastTvAliveRef.current > 4500) {
+        lastTvAliveRef.current = 0;
+        setIsTvConnected(false);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(statusTimer);
+      if (pushNoticeTimerRef.current !== null) {
+        window.clearTimeout(pushNoticeTimerRef.current);
+      }
+      transport.close();
+      transportRef.current = null;
+    };
+  }, []);
+
+  const showPushFeedback = useCallback((message: string) => {
+    setLastPushNotice(message);
+    if (pushNoticeTimerRef.current !== null) {
+      window.clearTimeout(pushNoticeTimerRef.current);
+    }
+    pushNoticeTimerRef.current = window.setTimeout(() => {
+      setLastPushNotice(null);
+    }, 2800);
+  }, []);
+
+  const pushCurrentStateToTv = useCallback(() => {
+    syncSeqRef.current += 1;
+    const payload = buildPresentSnapshot(settings, testTargetMs, syncSeqRef.current);
+    publishedSnapshotRef.current = payload;
+    transportRef.current?.post({ type: 'SYNC_STATE', payload });
+    showPushFeedback(
+      isTvConnected
+        ? 'Tampilan berhasil dikirim ke layar TV.'
+        : 'Tampilan disimpan. Buka Tab Present (TV) untuk menampilkannya.'
+    );
+  }, [settings, testTargetMs, isTvConnected, showPushFeedback]);
+
+  const handleFireSalvoOnTv = useCallback(() => {
+    if (!isTvConnected) {
+      showPushFeedback('Belum ada tab TV yang terhubung.');
+      return;
+    }
+    transportRef.current?.post({ type: 'FIRE_SALVO', count: 6, sentAt: Date.now() });
+    showPushFeedback('Kembang api ditembakkan di layar TV.');
+  }, [isTvConnected, showPushFeedback]);
+
+  // Seed initial live snapshot once (without test states) so a newly opened TV tab always starts clean
+  useEffect(() => {
+    if (!publishedSnapshotRef.current) {
+      syncSeqRef.current += 1;
+      const initial = buildPresentSnapshot(
+        { ...settings, previewCelebration: false },
+        null,
+        syncSeqRef.current
+      );
+      publishedSnapshotRef.current = initial;
+      transportRef.current?.post({ type: 'SYNC_STATE', payload: initial });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Automatically broadcast operator changes only when autoSyncToTv is enabled
+  useEffect(() => {
+    if (!autoSyncToTv) return;
+    syncSeqRef.current += 1;
+    const payload = buildPresentSnapshot(settings, testTargetMs, syncSeqRef.current);
+    publishedSnapshotRef.current = payload;
+    transportRef.current?.post({ type: 'SYNC_STATE', payload });
+  }, [autoSyncToTv, settings, testTargetMs]);
 
   // Live clock tick every 100ms for crisp second transitions at 10..01 -> 00:00:00
   useEffect(() => {
@@ -545,6 +663,12 @@ export default function App() {
         onPreviewCelebration={handlePreviewCelebration}
         onExitTestMode={handleExitPreview}
         onTestFireworksSalvo={handleTestFireworksSalvo}
+        isTvConnected={isTvConnected}
+        autoSyncToTv={autoSyncToTv}
+        onToggleAutoSyncToTv={setAutoSyncToTv}
+        onPushToTv={pushCurrentStateToTv}
+        onFireSalvoOnTv={handleFireSalvoOnTv}
+        lastPushNotice={lastPushNotice}
       />
     </div>
   );
