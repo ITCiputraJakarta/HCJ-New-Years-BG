@@ -1,6 +1,3 @@
-import hotelFacadeImg from '../assets/images/hotel_facade_night_1798355203980.jpg';
-import hotelTerraceImg from '../assets/images/hotel_grand_terrace_1798355203279.jpg';
-import hotelRooftopImg from '../assets/images/hotel_rooftop_pool_1798355202891.jpg';
 import type { TimezoneId } from '../utils/countdown';
 
 export interface HotelPhotoPreset {
@@ -8,31 +5,36 @@ export interface HotelPhotoPreset {
   label: string;
   subtitle: string;
   src: string;
-  /** CSS object-position to keep sky headroom open for fireworks and headline */
+  /** CSS object-position for balanced framing on both desktop and mobile */
   position: string;
+  /** Extra dark nocturnal veil opacity (0–0.65) so bright daytime/indoor photos stay legible under fireworks */
+  nightVeilOpacity: number;
 }
 
 export const HOTEL_PHOTO_PRESETS: HotelPhotoPreset[] = [
   {
     id: 'facade',
-    label: 'Fasad Malam',
-    subtitle: 'Tampak depan menara hotel dengan pantulan kolam',
-    src: hotelFacadeImg,
-    position: '38% 58%',
+    label: 'Fasad Hotel',
+    subtitle: 'Tampak luar Hotel Ciputra Jakarta saat senja',
+    src: '/assets/aistudio/lanscape_80cb6741.jpg',
+    position: 'center 46%',
+    nightVeilOpacity: 0.24,
   },
   {
-    id: 'terrace',
-    label: 'Teras Gala',
-    subtitle: 'Suasana jamuan malam dengan lampu gantung emas',
-    src: hotelTerraceImg,
-    position: 'center 42%',
+    id: 'pool',
+    label: 'Kolam Renang',
+    subtitle: 'Panorama kolam renang dari atas gedung hotel',
+    src: '/assets/aistudio/Copy_of_Swimming_Pool_c9d3ad3a.jpg',
+    position: 'center 52%',
+    nightVeilOpacity: 0.56,
   },
   {
-    id: 'rooftop',
-    label: 'Kolam Rooftop',
-    subtitle: 'Panorama cakrawala kota dari dek kolam malam',
-    src: hotelRooftopImg,
-    position: 'center 48%',
+    id: 'gallery',
+    label: 'The Gallery',
+    subtitle: 'Suasana interior The Gallery Restaurant',
+    src: '/assets/aistudio/Copy_of_The_Gallery_Restaurant_0a64c4a4.png',
+    position: 'center 58%',
+    nightVeilOpacity: 0.54,
   },
 ];
 
@@ -65,7 +67,8 @@ export interface CountdownSettings {
   celebrationSubtitle: string;
   timezone: TimezoneId;
   photoId: string;
-  customPhotoDataUrl: string | null;
+  /** Per-slot uploaded replacement images keyed by preset ID (facade, pool, gallery) */
+  photoOverrides: Record<string, string>;
   autoCyclePhotos: boolean;
   fireworkIntensity: FireworkIntensity;
   fireworkSfx: boolean;
@@ -75,13 +78,13 @@ export interface CountdownSettings {
 }
 
 export const DEFAULT_SETTINGS: CountdownSettings = {
-  hotelName: 'Hotel Ciputra',
+  hotelName: 'Hotel Ciputra Jakarta',
   headline: 'Menuju Tahun Baru',
   celebrationTitle: 'Happy New Year',
   celebrationSubtitle: 'Selamat Tahun Baru — semoga tahun ini penuh kebahagiaan, kesehatan, dan keberhasilan bersama kami.',
   timezone: 'Asia/Jakarta',
   photoId: 'facade',
-  customPhotoDataUrl: null,
+  photoOverrides: {},
   autoCyclePhotos: false,
   fireworkIntensity: 'meriah',
   fireworkSfx: true,

@@ -156,6 +156,7 @@ export class FireworksEngine {
   private motes: AmbientMote[] = [];
   private confetti: ConfettiPiece[] = [];
   private activeBurstCount = 0;
+  private pendingTimers: number[] = [];
 
   constructor(canvas: HTMLCanvasElement, options: FireworksControllerOptions = {}) {
     this.canvas = canvas;
@@ -204,6 +205,14 @@ export class FireworksEngine {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
+  private schedule(fn: () => void, delayMs: number): void {
+    const id = window.setTimeout(() => {
+      this.pendingTimers = this.pendingTimers.filter((t) => t !== id);
+      if (this.rafId !== null) fn();
+    }, delayMs);
+    this.pendingTimers.push(id);
+  }
+
   public start(): void {
     if (this.rafId !== null) return;
     this.lastTime = performance.now();
@@ -212,16 +221,8 @@ export class FireworksEngine {
     // Launch an inviting opening pair in the upper sky flanking the hotel tower
     if (!this.reducedMotion) {
       this.launchTo(this.width * 0.19, this.height * 0.22);
-      window.setTimeout(() => {
-        if (this.rafId !== null) {
-          this.launchTo(this.width * 0.80, this.height * 0.18);
-        }
-      }, 280);
-      window.setTimeout(() => {
-        if (this.rafId !== null) {
-          this.launchTo(this.width * 0.56, this.height * 0.15);
-        }
-      }, 720);
+      this.schedule(() => this.launchTo(this.width * 0.80, this.height * 0.18), 280);
+      this.schedule(() => this.launchTo(this.width * 0.56, this.height * 0.15), 720);
     }
 
     const tick = (now: number) => {
@@ -240,6 +241,10 @@ export class FireworksEngine {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    for (const id of this.pendingTimers) {
+      window.clearTimeout(id);
+    }
+    this.pendingTimers = [];
   }
 
   public launchAt(targetX: number, targetY: number): void {
@@ -254,11 +259,7 @@ export class FireworksEngine {
       const jitterX = (Math.random() - 0.5) * this.width * 0.08;
       const targetX = this.width * spread + jitterX;
       const targetY = this.height * (0.14 + Math.random() * 0.28);
-      window.setTimeout(() => {
-        if (this.rafId !== null) {
-          this.launchTo(targetX, targetY);
-        }
-      }, i * 160);
+      this.schedule(() => this.launchTo(targetX, targetY), i * 160);
     }
   }
 

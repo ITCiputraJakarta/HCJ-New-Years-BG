@@ -29,8 +29,8 @@ interface SettingsDrawerProps {
   isMusicPlaying: boolean;
   onToggleMusic: () => void;
   customAudioName: string | null;
-  onUploadPhoto: (file: File) => void;
-  onClearCustomPhoto: () => void;
+  onReplacePhotoSlot: (slotId: string, file: File) => void;
+  onResetPhotoSlot: (slotId: string) => void;
   onUploadAudio: (file: File) => void;
   onClearCustomAudio: () => void;
   photoNotice: string | null;
@@ -56,8 +56,8 @@ export function SettingsDrawer({
   isMusicPlaying,
   onToggleMusic,
   customAudioName,
-  onUploadPhoto,
-  onClearCustomPhoto,
+  onReplacePhotoSlot,
+  onResetPhotoSlot,
   onUploadAudio,
   onClearCustomAudio,
   photoNotice,
@@ -68,6 +68,7 @@ export function SettingsDrawer({
   onTestFireworksSalvo,
 }: SettingsDrawerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingSlotIdRef = useRef<string | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -88,8 +89,15 @@ export function SettingsDrawer({
 
   const handlePhotoFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) onUploadPhoto(file);
+    const slotId = pendingSlotIdRef.current ?? settings.photoId;
+    if (file) onReplacePhotoSlot(slotId, file);
+    pendingSlotIdRef.current = null;
     event.target.value = '';
+  };
+
+  const openSlotUpload = (slotId: string) => {
+    pendingSlotIdRef.current = slotId;
+    photoInputRef.current?.click();
   };
 
   const handleAudioFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -194,34 +202,65 @@ export function SettingsDrawer({
               Foto Latar Hotel
             </h3>
             <p className="text-xs leading-relaxed text-[#E5DFD2]/80">
-              3 foto bawaan tersimpan langsung di proyek Vercel, jadi tidak memerlukan database atau cloud storage tambahan.
+              Pilih foto aktif atau klik <span className="font-medium text-[#F8F4EC]">Ganti</span> untuk langsung mengganti salah satu dari 3 foto bawaan.
             </p>
             <div className="grid grid-cols-3 gap-2.5">
               {HOTEL_PHOTO_PRESETS.map((preset) => {
-                const isActive = !settings.customPhotoDataUrl && settings.photoId === preset.id;
+                const overrideSrc = settings.photoOverrides[preset.id];
+                const displaySrc = overrideSrc ?? preset.src;
+                const isActive = settings.photoId === preset.id;
                 return (
-                  <button
+                  <div
                     key={preset.id}
-                    type="button"
-                    onClick={() => onUpdate({ photoId: preset.id, customPhotoDataUrl: null })}
-                    className={`group flex cursor-pointer flex-col overflow-hidden rounded-sm border text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
+                    className={`flex flex-col overflow-hidden rounded-sm border transition-colors ${
                       isActive
                         ? 'border-[#E5C87B] bg-[#E5C87B]/10'
-                        : 'border-[#F8F4EC]/15 hover:border-[#F8F4EC]/40'
+                        : 'border-[#F8F4EC]/15 bg-[#050811]/35'
                     }`}
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0E162B]">
-                      <img
-                        src={preset.src}
-                        alt={preset.label}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                    <button
+                      type="button"
+                      onClick={() => onUpdate({ photoId: preset.id })}
+                      aria-pressed={isActive}
+                      aria-label={`Pilih foto ${preset.label}`}
+                      className="group flex cursor-pointer flex-col text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#E5C87B]"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0E162B]">
+                        <img
+                          src={displaySrc}
+                          alt={preset.label}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <span className="truncate px-2 pt-1.5 pb-1 text-[11px] font-medium text-[#F8F4EC]">
+                        {preset.label}
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1 border-t border-[#F8F4EC]/10 px-1.5 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openSlotUpload(preset.id)}
+                        aria-label={`Ganti foto ${preset.label}`}
+                        className="flex min-h-[28px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm px-1.5 text-[11px] font-medium text-[#E5C87B] transition-colors hover:bg-[#E5C87B]/15 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                      >
+                        <Upload className="h-3 w-3" />
+                        <span>Ganti</span>
+                      </button>
+                      {overrideSrc && (
+                        <button
+                          type="button"
+                          onClick={() => onResetPhotoSlot(preset.id)}
+                          aria-label={`Kembalikan foto asli ${preset.label}`}
+                          title="Kembalikan foto asli"
+                          className="flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-sm text-[#C7C2B6] transition-colors hover:bg-red-500/15 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
                     </div>
-                    <span className="truncate px-2 py-1.5 text-[11px] font-medium text-[#F8F4EC]">
-                      {preset.label}
-                    </span>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -233,26 +272,6 @@ export function SettingsDrawer({
               className="hidden"
               onChange={handlePhotoFile}
             />
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-sm border border-[#F8F4EC]/25 px-3.5 py-2 text-xs font-medium text-[#F8F4EC] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Unggah Foto Hotel</span>
-              </button>
-              {settings.customPhotoDataUrl && (
-                <button
-                  type="button"
-                  onClick={onClearCustomPhoto}
-                  className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-sm border border-[#F8F4EC]/15 px-3 py-2 text-xs font-medium text-[#E5DFD2] transition-colors hover:border-red-400/50 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Gunakan Bawaan</span>
-                </button>
-              )}
-            </div>
 
             {photoNotice && (
               <p className="text-xs leading-relaxed text-[#E5C87B]">{photoNotice}</p>
@@ -437,7 +456,7 @@ export function SettingsDrawer({
                 type="text"
                 value={settings.hotelName}
                 onChange={(e) => onUpdate({ hotelName: e.target.value })}
-                placeholder="Hotel Ciputra"
+                placeholder="Hotel Ciputra Jakarta"
                 className="min-h-[40px] w-full rounded-sm border border-[#F8F4EC]/20 bg-[#050811]/70 px-3 py-2 text-sm text-[#F8F4EC] placeholder:text-[#C7C2B6]/50 focus:border-[#E5C87B] focus:outline-none"
               />
             </div>

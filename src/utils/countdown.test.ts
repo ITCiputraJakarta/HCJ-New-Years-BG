@@ -107,3 +107,28 @@ test('computeTestTargetMs builds a 10-second test target and clamps invalid valu
 
   assert.equal(computeTestTargetMs(nowMs, 0), nowMs + 1_000);
 });
+
+test('locked Jakarta WIB target transitions cleanly from 10s -> 1s -> 00:00 celebration', () => {
+  // Opened on 2026-12-31 23:59:00 WIB (16:59:00 UTC)
+  const locked = getNextNewYearTarget(Date.UTC(2026, 11, 31, 16, 59, 0), 'Asia/Jakarta');
+  assert.equal(locked.targetYear, 2027);
+  assert.equal(locked.shortLabel, 'WIB');
+  assert.equal(locked.targetMs, Date.UTC(2026, 11, 31, 17, 0, 0));
+
+  // At 23:59:50.000 WIB -> final-ten, showing 10
+  const at10 = computeCountdown(Date.UTC(2026, 11, 31, 16, 59, 50, 0), locked.targetMs);
+  assert.equal(at10.phase, 'final-ten');
+  assert.equal(at10.seconds, 10);
+  assert.equal(at10.isComplete, false);
+
+  // At 23:59:59.900 WIB -> final-ten, showing 1
+  const at1 = computeCountdown(Date.UTC(2026, 11, 31, 16, 59, 59, 900), locked.targetMs);
+  assert.equal(at1.phase, 'final-ten');
+  assert.equal(at1.seconds, 1);
+  assert.equal(at1.isComplete, false);
+
+  // At 00:00:00.100 WIB (2027-01-01) -> stays in celebration mode for 2027!
+  const afterMidnight = computeCountdown(Date.UTC(2026, 11, 31, 17, 0, 0, 100), locked.targetMs);
+  assert.equal(afterMidnight.isComplete, true);
+  assert.equal(afterMidnight.phase, 'celebration');
+});

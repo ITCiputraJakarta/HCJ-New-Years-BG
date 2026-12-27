@@ -22,6 +22,7 @@ import {
   getNextNewYearTarget,
 } from './utils/countdown';
 import { loadSettings, resetSettingsStorage, saveSettings } from './utils/storage';
+import { compressImageFile } from './utils/imageCompress';
 
 export default function App() {
   const [settings, setSettings] = useState<CountdownSettings>(() => {
@@ -86,35 +87,35 @@ export default function App() {
 
   // Persist user preferences to localStorage
   useEffect(() => {
-    const { persistedCustomPhoto } = saveSettings(settings);
-    if (settings.customPhotoDataUrl && !persistedCustomPhoto) {
+    const { persistedOverrides } = saveSettings(settings);
+    const hasOverrides = Object.keys(settings.photoOverrides).length > 0;
+    if (hasOverrides && !persistedOverrides) {
       setPhotoNotice(
-        'Foto aktif untuk sesi ini. Ukuran foto terlalu besar untuk disimpan otomatis di peramban.'
+        'Foto pengganti aktif untuk sesi ini. Kapasitas penyimpanan peramban penuh untuk menyimpan seluruh foto.'
       );
     }
   }, [settings]);
 
-  // Live clock tick aligned cleanly every 250ms for crisp second transitions
+  // Live clock tick every 100ms for crisp second transitions at 10..01 -> 00:00:00
   useEffect(() => {
     const id = window.setInterval(() => {
       setNowMs(Date.now());
-    }, 250);
+    }, 100);
     return () => window.clearInterval(id);
   }, []);
 
-  // Optional auto-cycling through hotel preset photos
+  // Optional auto-cycling through all 3 hotel photo slots (including replaced photos)
   useEffect(() => {
-    if (!settings.autoCyclePhotos || settings.customPhotoDataUrl) return;
+    if (!settings.autoCyclePhotos) return;
     const timer = window.setInterval(() => {
       setSettings((prev) => {
-        if (prev.customPhotoDataUrl) return prev;
         const currentIndex = HOTEL_PHOTO_PRESETS.findIndex((p) => p.id === prev.photoId);
         const nextIndex = (currentIndex + 1) % HOTEL_PHOTO_PRESETS.length;
         return { ...prev, photoId: HOTEL_PHOTO_PRESETS[nextIndex].id };
       });
     }, 25_000);
     return () => window.clearInterval(timer);
-  }, [settings.autoCyclePhotos, settings.customPhotoDataUrl]);
+  }, [settings.autoCyclePhotos]);
 
   // Track browser fullscreen state
   useEffect(() => {
@@ -125,11 +126,22 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
 
-  const target = useMemo(
-    () => getNextNewYearTarget(nowMs, settings.timezone),
-    [nowMs, settings.timezone]
+  // Lock the live target on mount (and whenever timezone changes) so crossing
+  // 2027-01-01 00:00:00 WIB enters and STAYS on the Happy New Year 2027 screen
+  // instead of immediately rolling over to counting down toward 2028.
+  const [liveTarget, setLiveTarget] = useState(() =>
+    getNextNewYearTarget(Date.now(), settings.timezone)
   );
+  const prevTimezoneRef = useRef(settings.timezone);
 
+  useEffect(() => {
+    if (prevTimezoneRef.current !== settings.timezone) {
+      prevTimezoneRef.current = settings.timezone;
+      setLiveTarget(getNextNewYearTarget(Date.now(), settings.timezone));
+    }
+  }, [settings.timezone]);
+
+  const target = liveTarget;
   const activeTargetMs = testTargetMs ?? target.targetMs;
 
   const snapshot = useMemo(
@@ -153,9 +165,10 @@ export default function App() {
     [settings.photoId]
   );
 
-  const activePhotoSrc = settings.customPhotoDataUrl ?? activePreset.src;
-  const isCustomPhoto = Boolean(settings.customPhotoDataUrl);
-  const photoFailed = !isCustomPhoto && Boolean(failedImageIds[activePreset.id]);
+  const activeOverrideSrc = settings.photoOverrides[activePreset.id];
+  const activePhotoSrc = activeOverrideSrc ?? activePreset.src;
+  const isOverriddenSlot = Boolean(activeOverrideSrc);
+  const photoFailed = !isOverriddenSlot && Boolean(failedImageIds[activePreset.id]);
 
   const handleUpdateSettings = useCallback((partial: Partial<CountdownSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
@@ -226,27 +239,43 @@ export default function App() {
     [isCelebration, isSettingsOpen]
   );
 
-  const handleUploadPhoto = useCallback((file: File) => {
+  const handleReplacePhotoSlot = useCallback(async (slotId: string, file: File) => {
     if (!file.type.startsWith('image/')) {
       setPhotoNotice('Silakan pilih berkas gambar (JPG, PNG, atau WebP).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPhotoNotice(null);
-        setSettings((prev) => ({ ...prev, customPhotoDataUrl: reader.result as string }));
-      }
-    };
-    reader.onerror = () => {
+    try {
+      const compressed = await compressImageFile(file);
+      setPhotoNotice(null);
+      setFailedImageIds((prev) => {
+        if (!prev[slotId]) return prev;
+        const next = { ...prev };
+        delete next[slotId];
+        return next;
+      });
+      setSettings((prev) => ({
+        ...prev,
+        photoId: slotId,
+        photoOverrides: {
+          ...prev.photoOverrides,
+          [slotId]: compressed,
+        },
+      }));
+    } catch {
       setPhotoNotice('Gagal memuat foto. Silakan coba gambar lain.');
-    };
-    reader.readAsDataURL(file);
+    }
   }, []);
 
-  const handleClearCustomPhoto = useCallback(() => {
+  const handleResetPhotoSlot = useCallback((slotId: string) => {
     setPhotoNotice(null);
-    setSettings((prev) => ({ ...prev, customPhotoDataUrl: null }));
+    setSettings((prev) => {
+      const nextOverrides = { ...prev.photoOverrides };
+      delete nextOverrides[slotId];
+      return {
+        ...prev,
+        photoOverrides: nextOverrides,
+      };
+    });
   }, []);
 
   const handleUploadAudio = useCallback((file: File) => {
@@ -276,6 +305,8 @@ export default function App() {
     audioRef.current?.setCustomTrack(null);
     setCustomAudioName(null);
     setPhotoNotice(null);
+    setTestTargetMs(null);
+    setLiveTarget(getNextNewYearTarget(Date.now(), DEFAULT_SETTINGS.timezone));
     setSettings(DEFAULT_SETTINGS);
   }, []);
 
@@ -314,17 +345,27 @@ export default function App() {
           <img
             key={activePhotoSrc}
             src={activePhotoSrc}
-            alt={isCustomPhoto ? settings.hotelName : `${settings.hotelName} — ${activePreset.label}`}
+            alt={`${settings.hotelName} — ${activePreset.label}`}
             referrerPolicy="no-referrer"
             onError={() => {
-              if (!isCustomPhoto) {
+              if (!isOverriddenSlot) {
                 setFailedImageIds((prev) => ({ ...prev, [activePreset.id]: true }));
               }
             }}
-            style={{ objectPosition: isCustomPhoto ? 'center center' : activePreset.position }}
-            className="animate-slow-zoom h-full w-full object-cover opacity-90 transition-opacity duration-700"
+            style={{ objectPosition: isOverriddenSlot ? 'center center' : activePreset.position }}
+            className="animate-slow-zoom h-full w-full object-cover opacity-95 transition-opacity duration-700"
           />
         )}
+
+        {/* Per-photo nocturnal veil keeps bright daytime/interior photos moody and legible under fireworks */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 transition-opacity duration-700"
+          style={{
+            backgroundColor: '#050811',
+            opacity: isOverriddenSlot ? 0.38 : activePreset.nightVeilOpacity,
+          }}
+        />
 
         {/* Measured architectural scrim for WCAG AA+ readability over illuminated photography */}
         <div
@@ -379,7 +420,7 @@ export default function App() {
       {/* Minimal Top Bar */}
       <header className="relative z-30 flex items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5">
         <span className="font-display whitespace-nowrap shrink-0 text-xl font-medium tracking-[0.04em] text-[#F8F4EC] sm:text-2xl">
-          {settings.hotelName || 'Hotel Ciputra'}
+          {settings.hotelName || 'Hotel Ciputra Jakarta'}
         </span>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -438,10 +479,6 @@ export default function App() {
           celebrationSubtitle={settings.celebrationSubtitle}
           snapshot={snapshot}
           isCelebration={isCelebration}
-          isPreviewMode={isTestActive}
-          isTestMode={testTargetMs !== null}
-          onExitPreview={handleExitPreview}
-          onLaunchFinale={handleLaunchSalvo}
         />
       </main>
 
@@ -452,12 +489,12 @@ export default function App() {
           className="flex min-w-0 items-center justify-center gap-4 overflow-x-auto sm:justify-start sm:gap-6"
         >
           {HOTEL_PHOTO_PRESETS.map((preset) => {
-            const active = !isCustomPhoto && settings.photoId === preset.id;
+            const active = settings.photoId === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
-                onClick={() => handleUpdateSettings({ photoId: preset.id, customPhotoDataUrl: null })}
+                onClick={() => handleUpdateSettings({ photoId: preset.id })}
                 aria-pressed={active}
                 className={`min-h-[40px] cursor-pointer whitespace-nowrap shrink-0 border-b pb-1 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E5C87B] sm:text-sm ${
                   active
@@ -469,11 +506,6 @@ export default function App() {
               </button>
             );
           })}
-          {isCustomPhoto && (
-            <span className="whitespace-nowrap shrink-0 border-b border-[#E5C87B] pb-1 text-xs font-medium text-[#F8F4EC] sm:text-sm">
-              Foto Sendiri
-            </span>
-          )}
         </nav>
 
         <div className="flex items-center gap-4 shrink-0">
@@ -503,8 +535,8 @@ export default function App() {
         isMusicPlaying={isMusicPlaying}
         onToggleMusic={handleToggleMusic}
         customAudioName={customAudioName}
-        onUploadPhoto={handleUploadPhoto}
-        onClearCustomPhoto={handleClearCustomPhoto}
+        onReplacePhotoSlot={handleReplacePhotoSlot}
+        onResetPhotoSlot={handleResetPhotoSlot}
         onUploadAudio={handleUploadAudio}
         onClearCustomAudio={handleClearCustomAudio}
         photoNotice={photoNotice}

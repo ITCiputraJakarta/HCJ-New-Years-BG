@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { formatEventSubtitle, padTwoDigits, type CountdownSnapshot } from '../utils/countdown';
 
 interface CountdownDisplayProps {
@@ -9,10 +8,6 @@ interface CountdownDisplayProps {
   celebrationSubtitle: string;
   snapshot: CountdownSnapshot;
   isCelebration: boolean;
-  isPreviewMode?: boolean;
-  isTestMode?: boolean;
-  onExitPreview?: () => void;
-  onLaunchFinale: () => void;
 }
 
 interface TimeSegmentProps {
@@ -48,10 +43,6 @@ export function CountdownDisplay({
   celebrationSubtitle,
   snapshot,
   isCelebration,
-  isPreviewMode = false,
-  isTestMode = false,
-  onExitPreview,
-  onLaunchFinale,
 }: CountdownDisplayProps) {
   const subtitle = formatEventSubtitle(targetYear, zoneShortLabel);
 
@@ -95,34 +86,6 @@ export function CountdownDisplay({
         <p className="max-w-xl text-sm leading-relaxed text-[#F3EFE6]/95 sm:text-base">
           {celebrationSubtitle}
         </p>
-
-        {/* Celebratory actions */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLaunchFinale();
-            }}
-            className="flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-sm border border-[#F3DC99]/80 bg-[#D4AF37]/25 px-7 py-2.5 text-sm font-medium tracking-[0.02em] text-[#FFFBF0] transition-colors duration-200 hover:bg-[#D4AF37]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3DC99]"
-          >
-            <Sparkles className="h-4 w-4 text-[#F3DC99]" />
-            <span>Luncurkan Kembang Api</span>
-          </button>
-
-          {isPreviewMode && onExitPreview && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onExitPreview();
-              }}
-              className="min-h-[44px] cursor-pointer whitespace-nowrap rounded-sm border border-[#F8F4EC]/30 bg-[#050811]/65 px-5 py-2.5 text-sm font-medium text-[#F8F4EC] transition-colors duration-200 hover:border-[#F8F4EC]/60 hover:bg-[#050811]/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B]"
-            >
-              Kembali ke Hitungan Mundur
-            </button>
-          )}
-        </div>
       </div>
     );
   }
@@ -158,18 +121,6 @@ export function CountdownDisplay({
           <span className="mt-2 text-sm font-medium tracking-[0.08em] text-[#E5DFD2]/90">
             Detik menuju {targetYear}
           </span>
-          {(isTestMode || isPreviewMode) && onExitPreview && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onExitPreview();
-              }}
-              className="mt-6 min-h-[40px] cursor-pointer whitespace-nowrap rounded-sm border border-[#F8F4EC]/30 bg-[#050811]/65 px-5 py-2 text-xs font-medium text-[#F8F4EC] transition-colors duration-200 hover:border-[#E5C87B]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B] sm:text-sm"
-            >
-              Hentikan Tes
-            </button>
-          )}
         </div>
       ) : (
         <div
