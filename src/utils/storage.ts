@@ -7,9 +7,14 @@ export function loadSettings(): CountdownSettings {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<CountdownSettings>;
+    const migratedTitle =
+      parsed.celebrationTitle === 'Selamat Tahun Baru'
+        ? DEFAULT_SETTINGS.celebrationTitle
+        : parsed.celebrationTitle ?? DEFAULT_SETTINGS.celebrationTitle;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      celebrationTitle: migratedTitle,
       // Always start outside preview mode on fresh reload so the live countdown is shown
       previewCelebration: false,
     };

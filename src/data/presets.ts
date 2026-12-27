@@ -77,8 +77,8 @@ export interface CountdownSettings {
 export const DEFAULT_SETTINGS: CountdownSettings = {
   hotelName: 'Hotel Ciputra',
   headline: 'Menuju Tahun Baru',
-  celebrationTitle: 'Selamat Tahun Baru',
-  celebrationSubtitle: 'Terima kasih telah merayakan malam penuh kehangatan bersama kami.',
+  celebrationTitle: 'Happy New Year',
+  celebrationSubtitle: 'Selamat Tahun Baru — semoga tahun ini penuh kebahagiaan, kesehatan, dan keberhasilan bersama kami.',
   timezone: 'Asia/Jakarta',
   photoId: 'facade',
   customPhotoDataUrl: null,

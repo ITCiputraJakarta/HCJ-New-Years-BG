@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeCountdown,
+  computeTestTargetMs,
   formatEventSubtitle,
   getNextNewYearTarget,
   padTwoDigits,
@@ -92,4 +93,17 @@ test('parseCustomTargetMs validates date strings cleanly', () => {
   assert.equal(parseCustomTargetMs(''), null);
   assert.equal(parseCustomTargetMs('not-a-date'), null);
   assert.equal(typeof parseCustomTargetMs('2027-01-01T00:00'), 'number');
+});
+
+test('computeTestTargetMs builds a 10-second test target and clamps invalid values', () => {
+  const nowMs = 1_000_000;
+  const target10 = computeTestTargetMs(nowMs);
+  assert.equal(target10, nowMs + 10_000);
+
+  const snap = computeCountdown(nowMs, target10);
+  assert.equal(snap.phase, 'final-ten');
+  assert.equal(snap.seconds, 10);
+  assert.equal(snap.isComplete, false);
+
+  assert.equal(computeTestTargetMs(nowMs, 0), nowMs + 1_000);
 });

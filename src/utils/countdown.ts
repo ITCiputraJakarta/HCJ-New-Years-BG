@@ -132,3 +132,12 @@ export function parseCustomTargetMs(input: string): number | null {
   if (Number.isNaN(parsed)) return null;
   return parsed;
 }
+
+/**
+ * Returns a temporary target timestamp `seconds` ahead of `nowMs`
+ * for testing the final countdown transition into the midnight celebration.
+ */
+export function computeTestTargetMs(nowMs: number, seconds = 10): number {
+  const safeSeconds = Math.max(1, Math.floor(seconds));
+  return nowMs + safeSeconds * 1000;
+}

@@ -16,7 +16,11 @@ import {
   type CountdownSettings,
 } from './data/presets';
 import { GalaAudioEngine } from './utils/audioEngine';
-import { computeCountdown, getNextNewYearTarget } from './utils/countdown';
+import {
+  computeCountdown,
+  computeTestTargetMs,
+  getNextNewYearTarget,
+} from './utils/countdown';
 import { loadSettings, resetSettingsStorage, saveSettings } from './utils/storage';
 
 export default function App() {
@@ -32,6 +36,16 @@ export default function App() {
   });
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [testTargetMs, setTestTargetMs] = useState<number | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const testSec = Number(params.get('test'));
+      if (!Number.isNaN(testSec) && testSec > 0 && testSec <= 60) {
+        return computeTestTargetMs(Date.now(), testSec);
+      }
+    }
+    return null;
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -116,12 +130,23 @@ export default function App() {
     [nowMs, settings.timezone]
   );
 
+  const activeTargetMs = testTargetMs ?? target.targetMs;
+
   const snapshot = useMemo(
-    () => computeCountdown(nowMs, target.targetMs),
-    [nowMs, target.targetMs]
+    () => computeCountdown(nowMs, activeTargetMs),
+    [nowMs, activeTargetMs]
   );
 
   const isCelebration = settings.previewCelebration || snapshot.isComplete;
+  const isTestActive = testTargetMs !== null || settings.previewCelebration;
+  const prevCelebrationRef = useRef(isCelebration);
+
+  useEffect(() => {
+    if (isCelebration && !prevCelebrationRef.current) {
+      audioRef.current?.playCelebrationFanfare();
+    }
+    prevCelebrationRef.current = isCelebration;
+  }, [isCelebration]);
 
   const activePreset = useMemo(
     () => HOTEL_PHOTO_PRESETS.find((p) => p.id === settings.photoId) ?? HOTEL_PHOTO_PRESETS[0],
@@ -160,7 +185,31 @@ export default function App() {
   }, []);
 
   const handleLaunchSalvo = useCallback(() => {
-    fireworksRef.current?.launchSalvo(4);
+    fireworksRef.current?.launchSalvo(isCelebration ? 6 : 4);
+  }, [isCelebration]);
+
+  const handleStartTestCountdown = useCallback(() => {
+    const freshNow = Date.now();
+    setNowMs(freshNow);
+    setSettings((prev) => ({ ...prev, previewCelebration: false }));
+    setTestTargetMs(computeTestTargetMs(freshNow, 10));
+    setIsSettingsOpen(false);
+  }, []);
+
+  const handlePreviewCelebration = useCallback(() => {
+    setTestTargetMs(null);
+    setSettings((prev) => ({ ...prev, previewCelebration: true }));
+    setIsSettingsOpen(false);
+  }, []);
+
+  const handleTestFireworksSalvo = useCallback(() => {
+    setIsSettingsOpen(false);
+    fireworksRef.current?.launchSalvo(6);
+  }, []);
+
+  const handleExitPreview = useCallback(() => {
+    setTestTargetMs(null);
+    setSettings((prev) => ({ ...prev, previewCelebration: false }));
   }, []);
 
   const handleStageClick = useCallback(
@@ -169,8 +218,12 @@ export default function App() {
       const targetEl = event.target as HTMLElement;
       if (targetEl.closest('button, a, input, select, aside')) return;
       fireworksRef.current?.launchAt(event.clientX, event.clientY);
+      if (isCelebration) {
+        const mirrorX = Math.max(80, Math.min(window.innerWidth - 80, window.innerWidth - event.clientX));
+        fireworksRef.current?.launchAt(mirrorX, Math.max(90, event.clientY - 40));
+      }
     },
-    [isSettingsOpen]
+    [isCelebration, isSettingsOpen]
   );
 
   const handleUploadPhoto = useCallback((file: File) => {
@@ -276,18 +329,40 @@ export default function App() {
         {/* Measured architectural scrim for WCAG AA+ readability over illuminated photography */}
         <div
           aria-hidden="true"
-          className="absolute inset-0"
+          className="absolute inset-0 transition-opacity duration-700"
           style={{
+            opacity: isCelebration ? 0.35 : 1,
             background:
               'linear-gradient(180deg, rgba(5,8,17,0.72) 0%, rgba(5,8,17,0.44) 36%, rgba(5,8,17,0.52) 64%, rgba(5,8,17,0.82) 100%)',
           }}
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0"
+          className="absolute inset-0 transition-opacity duration-700"
           style={{
+            opacity: isCelebration ? 0 : 1,
             background:
               'radial-gradient(ellipse 72% 56% at 50% 44%, rgba(5,8,17,0.48) 0%, rgba(5,8,17,0.08) 72%, rgba(5,8,17,0.55) 100%)',
+          }}
+        />
+
+        {/* Distinct warm champagne-obsidian midnight gala atmosphere exclusively for celebration */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 transition-opacity duration-1000"
+          style={{
+            opacity: isCelebration ? 1 : 0,
+            background:
+              'radial-gradient(ellipse 84% 66% at 50% 42%, rgba(212,175,55,0.22) 0%, rgba(16,12,8,0.68) 54%, rgba(5,6,12,0.92) 100%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 transition-opacity duration-1000"
+          style={{
+            opacity: isCelebration ? 1 : 0,
+            background:
+              'linear-gradient(180deg, rgba(12,9,6,0.72) 0%, rgba(22,16,8,0.28) 45%, rgba(8,6,4,0.84) 100%)',
           }}
         />
       </div>
@@ -363,6 +438,9 @@ export default function App() {
           celebrationSubtitle={settings.celebrationSubtitle}
           snapshot={snapshot}
           isCelebration={isCelebration}
+          isPreviewMode={isTestActive}
+          isTestMode={testTargetMs !== null}
+          onExitPreview={handleExitPreview}
           onLaunchFinale={handleLaunchSalvo}
         />
       </main>
@@ -430,6 +508,11 @@ export default function App() {
         onUploadAudio={handleUploadAudio}
         onClearCustomAudio={handleClearCustomAudio}
         photoNotice={photoNotice}
+        isTestActive={isTestActive}
+        onStartTestCountdown={handleStartTestCountdown}
+        onPreviewCelebration={handlePreviewCelebration}
+        onExitTestMode={handleExitPreview}
+        onTestFireworksSalvo={handleTestFireworksSalvo}
       />
     </div>
   );

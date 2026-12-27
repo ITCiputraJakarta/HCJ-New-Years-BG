@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react';
 import { formatEventSubtitle, padTwoDigits, type CountdownSnapshot } from '../utils/countdown';
 
 interface CountdownDisplayProps {
@@ -8,6 +9,9 @@ interface CountdownDisplayProps {
   celebrationSubtitle: string;
   snapshot: CountdownSnapshot;
   isCelebration: boolean;
+  isPreviewMode?: boolean;
+  isTestMode?: boolean;
+  onExitPreview?: () => void;
   onLaunchFinale: () => void;
 }
 
@@ -44,6 +48,9 @@ export function CountdownDisplay({
   celebrationSubtitle,
   snapshot,
   isCelebration,
+  isPreviewMode = false,
+  isTestMode = false,
+  onExitPreview,
   onLaunchFinale,
 }: CountdownDisplayProps) {
   const subtitle = formatEventSubtitle(targetYear, zoneShortLabel);
@@ -51,30 +58,71 @@ export function CountdownDisplay({
   if (isCelebration) {
     return (
       <div
-        className="relative z-20 flex flex-col items-center px-6 text-center select-none"
+        className="animate-celebration-enter relative z-20 flex w-full max-w-5xl flex-col items-center px-5 text-center select-none sm:px-8"
         data-testid="celebration-view"
         role="status"
         aria-live="polite"
       >
-        <p className="mb-3 text-sm font-medium tracking-[0.08em] text-[#E5C87B] sm:text-base">
-          {targetYear}
-        </p>
-        <h1 className="font-display celebration-glow max-w-4xl text-[clamp(2.85rem,8vw,6.75rem)] leading-[1.03] font-semibold tracking-[-0.01em] text-[#F8F4EC] [text-wrap:balance]">
-          {celebrationTitle} {targetYear}
+        {/* Top midnight date crest */}
+        <div className="mb-4 flex items-center justify-center gap-3 sm:mb-5">
+          <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#E5C87B]/85 sm:w-14" aria-hidden="true" />
+          <p className="whitespace-nowrap text-xs font-medium tracking-[0.14em] text-[#F3DC99] sm:text-sm">
+            1 Januari {targetYear} · 00:00 {zoneShortLabel}
+          </p>
+          <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#E5C87B]/85 sm:w-14" aria-hidden="true" />
+        </div>
+
+        {/* Full-screen gala "Happy New Year" headline */}
+        <h1 className="font-display celebration-gold-text max-w-5xl text-[clamp(3.2rem,10.5vw,8.25rem)] leading-[0.98] font-semibold italic tracking-[-0.01em] [text-wrap:balance]">
+          {celebrationTitle}
         </h1>
-        <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#E5DFD2]/95 sm:mt-6 sm:text-base">
+
+        {/* Monumental golden year centerpiece */}
+        <div
+          className="font-display tabular-nums-lining celebration-glow mt-1 text-[clamp(4.4rem,15vw,10.75rem)] leading-[0.9] font-semibold tracking-[0.06em] text-[#F8F4EC] sm:mt-2"
+          aria-label={`Tahun ${targetYear}`}
+        >
+          {targetYear}
+        </div>
+
+        {/* Ornate gala hairline divider */}
+        <div className="my-5 flex w-44 items-center justify-center gap-3 sm:my-7 sm:w-64" aria-hidden="true">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#F3DC99]/80" />
+          <span className="h-2 w-2 rotate-45 bg-[#E5C87B]" />
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#F3DC99]/80" />
+        </div>
+
+        <p className="max-w-xl text-sm leading-relaxed text-[#F3EFE6]/95 sm:text-base">
           {celebrationSubtitle}
         </p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onLaunchFinale();
-          }}
-          className="mt-8 min-h-[44px] cursor-pointer whitespace-nowrap rounded-sm border border-[#E5C87B]/65 bg-[#050811]/65 px-7 py-2.5 text-sm font-medium tracking-[0.02em] text-[#F8F4EC] transition-colors duration-200 hover:border-[#F3DC99] hover:bg-[#D4AF37]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B]"
-        >
-          Luncurkan Kembang Api
-        </button>
+
+        {/* Celebratory actions */}
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onLaunchFinale();
+            }}
+            className="flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-sm border border-[#F3DC99]/80 bg-[#D4AF37]/25 px-7 py-2.5 text-sm font-medium tracking-[0.02em] text-[#FFFBF0] transition-colors duration-200 hover:bg-[#D4AF37]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3DC99]"
+          >
+            <Sparkles className="h-4 w-4 text-[#F3DC99]" />
+            <span>Luncurkan Kembang Api</span>
+          </button>
+
+          {isPreviewMode && onExitPreview && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onExitPreview();
+              }}
+              className="min-h-[44px] cursor-pointer whitespace-nowrap rounded-sm border border-[#F8F4EC]/30 bg-[#050811]/65 px-5 py-2.5 text-sm font-medium text-[#F8F4EC] transition-colors duration-200 hover:border-[#F8F4EC]/60 hover:bg-[#050811]/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B]"
+            >
+              Kembali ke Hitungan Mundur
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -103,13 +151,25 @@ export function CountdownDisplay({
       </div>
 
       {showSingleHeroSecond ? (
-        <div className="flex flex-col items-center" role="timer" aria-live="assertive">
+        <div className="flex flex-col items-center" role="timer" aria-live="assertive" data-testid="final-ten-view">
           <span className="font-display tabular-nums-lining celebration-glow text-[clamp(7rem,22vw,14rem)] leading-none font-semibold text-[#F3DC99]">
             {padTwoDigits(snapshot.seconds)}
           </span>
           <span className="mt-2 text-sm font-medium tracking-[0.08em] text-[#E5DFD2]/90">
             Detik menuju {targetYear}
           </span>
+          {(isTestMode || isPreviewMode) && onExitPreview && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onExitPreview();
+              }}
+              className="mt-6 min-h-[40px] cursor-pointer whitespace-nowrap rounded-sm border border-[#F8F4EC]/30 bg-[#050811]/65 px-5 py-2 text-xs font-medium text-[#F8F4EC] transition-colors duration-200 hover:border-[#E5C87B]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B] sm:text-sm"
+            >
+              Hentikan Tes
+            </button>
+          )}
         </div>
       ) : (
         <div

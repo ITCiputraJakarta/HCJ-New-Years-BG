@@ -105,6 +105,23 @@ interface AmbientMote {
   phase: number;
 }
 
+interface ConfettiPiece {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  rotation: number;
+  rotationSpeed: number;
+  swayPhase: number;
+  swaySpeed: number;
+  color: string;
+  alpha: number;
+}
+
+const CONFETTI_COLORS = ['#F3DC99', '#D4AF37', '#FFF6E0', '#E8B87D', '#E6B8A2', '#F8F4EC'];
+
 export interface FireworksControllerOptions {
   onBurst?: (intensity: number) => void;
 }
@@ -137,6 +154,7 @@ export class FireworksEngine {
   private flashes: SkyFlash[] = [];
   private shockwaves: Shockwave[] = [];
   private motes: AmbientMote[] = [];
+  private confetti: ConfettiPiece[] = [];
   private activeBurstCount = 0;
 
   constructor(canvas: HTMLCanvasElement, options: FireworksControllerOptions = {}) {
@@ -168,7 +186,10 @@ export class FireworksEngine {
     this.isCelebration = isCelebration;
     this.isFinalTen = isFinalTen;
     if (enteringCelebration) {
-      this.launchSalvo(4);
+      this.spawnConfettiWave(68);
+      this.launchSalvo(6);
+    } else if (!isCelebration && this.confetti.length > 0) {
+      this.confetti = [];
     }
   }
 
@@ -253,6 +274,27 @@ export class FireworksEngine {
         size: 0.9 + Math.random() * 1.4,
         alpha: 0.15 + Math.random() * 0.35,
         phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  private spawnConfettiWave(count: number): void {
+    if (this.reducedMotion) return;
+    const cap = 96;
+    for (let i = 0; i < count && this.confetti.length < cap; i++) {
+      this.confetti.push({
+        x: Math.random() * this.width,
+        y: -20 - Math.random() * this.height * 0.65,
+        vx: (Math.random() - 0.5) * 28,
+        vy: 42 + Math.random() * 58,
+        width: 4 + Math.random() * 5,
+        height: 8 + Math.random() * 7,
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 4.2,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 1.6 + Math.random() * 1.8,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        alpha: 0.72 + Math.random() * 0.25,
       });
     }
   }
@@ -458,6 +500,24 @@ export class FireworksEngine {
       if (mote.x > this.width + 10) mote.x = -10;
     }
 
+    // Update falling golden confetti exclusively in celebration mode
+    if (this.isCelebration && !this.reducedMotion) {
+      if (this.confetti.length < 72) {
+        this.spawnConfettiWave(1);
+      }
+      for (let i = this.confetti.length - 1; i >= 0; i--) {
+        const c = this.confetti[i];
+        c.swayPhase += c.swaySpeed * dt;
+        c.x += (c.vx + Math.sin(c.swayPhase) * 26) * dt;
+        c.y += c.vy * dt;
+        c.rotation += c.rotationSpeed * dt;
+        if (c.y > this.height + 24) {
+          c.y = -18 - Math.random() * 40;
+          c.x = Math.random() * this.width;
+        }
+      }
+    }
+
     // Automatic shell scheduling
     if (!this.reducedMotion && now >= this.nextLaunchAt) {
       const cfg = INTENSITY_CONFIG[this.intensity];
@@ -645,5 +705,22 @@ export class FireworksEngine {
     }
 
     ctx.restore();
+
+    // Cascading golden metallic confetti ribbons during midnight celebration
+    if (this.confetti.length > 0) {
+      ctx.save();
+      for (const c of this.confetti) {
+        const flipScale = Math.cos(c.swayPhase * 1.6);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rotation);
+        ctx.scale(1, Math.max(0.22, Math.abs(flipScale)));
+        ctx.globalAlpha = c.alpha * (0.65 + 0.35 * Math.abs(flipScale));
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.width / 2, -c.height / 2, c.width, c.height);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   }
 }

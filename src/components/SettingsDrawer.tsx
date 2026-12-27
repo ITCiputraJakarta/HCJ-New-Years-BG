@@ -8,6 +8,8 @@ import {
   RotateCcw,
   Music,
   Sparkles,
+  Timer,
+  Play,
 } from 'lucide-react';
 import {
   HOTEL_PHOTO_PRESETS,
@@ -32,6 +34,11 @@ interface SettingsDrawerProps {
   onUploadAudio: (file: File) => void;
   onClearCustomAudio: () => void;
   photoNotice: string | null;
+  isTestActive: boolean;
+  onStartTestCountdown: () => void;
+  onPreviewCelebration: () => void;
+  onExitTestMode: () => void;
+  onTestFireworksSalvo: () => void;
 }
 
 const INTENSITY_OPTIONS: Array<{ id: FireworkIntensity; label: string }> = [
@@ -54,6 +61,11 @@ export function SettingsDrawer({
   onUploadAudio,
   onClearCustomAudio,
   photoNotice,
+  isTestActive,
+  onStartTestCountdown,
+  onPreviewCelebration,
+  onExitTestMode,
+  onTestFireworksSalvo,
 }: SettingsDrawerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -125,11 +137,65 @@ export function SettingsDrawer({
         </div>
 
         <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
+          {/* Section 0: Mode Pengujian (Test Controls) */}
+          <section className="space-y-3" aria-labelledby="testing-section-title">
+            <h3 id="testing-section-title" className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
+              Mode Pengujian Acara
+            </h3>
+            <p className="text-xs leading-relaxed text-[#E5DFD2]/85">
+              Uji transisi detik terakhir, letusan kembang api, dan tampilan penuh saat 00:00 sebelum malam tahun baru.
+            </p>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onStartTestCountdown}
+                className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#E5C87B]/75 bg-[#D4AF37]/20 px-4 py-2 text-sm font-medium text-[#FFFBF0] transition-colors hover:bg-[#D4AF37]/35 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+              >
+                <Timer className="h-4 w-4 text-[#F3DC99]" />
+                <span>Tes 10 Detik Terakhir</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onPreviewCelebration}
+                  className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#F8F4EC]/25 px-3 py-2 text-xs font-medium text-[#F8F4EC] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#E5C87B]" />
+                  <span>Tes 00:00 Penuh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onTestFireworksSalvo}
+                  className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#F8F4EC]/25 px-3 py-2 text-xs font-medium text-[#F8F4EC] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  <Play className="h-3.5 w-3.5 text-[#E5C87B]" />
+                  <span>Tes Kembang Api</span>
+                </button>
+              </div>
+
+              {isTestActive && (
+                <button
+                  type="button"
+                  onClick={onExitTestMode}
+                  className="flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-sm border border-[#F8F4EC]/20 px-4 py-2 text-xs font-medium text-[#E5DFD2] transition-colors hover:border-[#F8F4EC]/45 hover:text-[#F8F4EC] focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  Kembali ke Hitungan Mundur Asli
+                </button>
+              )}
+            </div>
+          </section>
+
+          <hr className="border-[#F8F4EC]/12" />
+
           {/* Section 1: Hotel Photo */}
           <section className="space-y-3.5">
             <h3 className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
               Foto Latar Hotel
             </h3>
+            <p className="text-xs leading-relaxed text-[#E5DFD2]/80">
+              3 foto bawaan tersimpan langsung di proyek Vercel, jadi tidak memerlukan database atau cloud storage tambahan.
+            </p>
             <div className="grid grid-cols-3 gap-2.5">
               {HOTEL_PHOTO_PRESETS.map((preset) => {
                 const isActive = !settings.customPhotoDataUrl && settings.photoId === preset.id;
@@ -324,10 +390,10 @@ export function SettingsDrawer({
 
           <hr className="border-[#F8F4EC]/12" />
 
-          {/* Section 3: Fireworks & Preview */}
+          {/* Section 3: Fireworks */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
-              Kembang Api &amp; Perayaan
+              Kembang Api
             </h3>
 
             <div className="space-y-2">
@@ -352,24 +418,6 @@ export function SettingsDrawer({
                 })}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onUpdate({ previewCelebration: !settings.previewCelebration })}
-              aria-pressed={settings.previewCelebration}
-              className={`flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
-                settings.previewCelebration
-                  ? 'border-[#E5C87B] bg-[#D4AF37]/25 text-[#F8F4EC]'
-                  : 'border-[#F8F4EC]/25 text-[#F8F4EC] hover:border-[#E5C87B]/60'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 text-[#E5C87B]" />
-              <span>
-                {settings.previewCelebration
-                  ? 'Kembali ke Hitungan Mundur'
-                  : 'Pratinjau Perayaan Tahun Baru'}
-              </span>
-            </button>
           </section>
 
           <hr className="border-[#F8F4EC]/12" />
@@ -404,6 +452,20 @@ export function SettingsDrawer({
                 value={settings.headline}
                 onChange={(e) => onUpdate({ headline: e.target.value })}
                 placeholder="Menuju Tahun Baru"
+                className="min-h-[40px] w-full rounded-sm border border-[#F8F4EC]/20 bg-[#050811]/70 px-3 py-2 text-sm text-[#F8F4EC] placeholder:text-[#C7C2B6]/50 focus:border-[#E5C87B] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="celebration-title-input" className="block text-xs text-[#E5DFD2]">
+                Judul Saat 00:00 (Perayaan)
+              </label>
+              <input
+                id="celebration-title-input"
+                type="text"
+                value={settings.celebrationTitle}
+                onChange={(e) => onUpdate({ celebrationTitle: e.target.value })}
+                placeholder="Happy New Year"
                 className="min-h-[40px] w-full rounded-sm border border-[#F8F4EC]/20 bg-[#050811]/70 px-3 py-2 text-sm text-[#F8F4EC] placeholder:text-[#C7C2B6]/50 focus:border-[#E5C87B] focus:outline-none"
               />
             </div>

@@ -320,6 +320,31 @@ export class GalaAudioEngine {
     noise.stop(now + 0.6);
   }
 
+  /** Plays a warm celebratory chime arpeggio when midnight arrives and audio is active */
+  public playCelebrationFanfare(): void {
+    if (!this.isPlaying || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.095, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.85);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain!);
+      osc.start(t);
+      osc.stop(t + 1.95);
+    });
+  }
+
   public dispose(): void {
     this.pause();
     if (this.customAudioUrl) {

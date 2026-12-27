@@ -44,8 +44,25 @@
 /* Subtle champagne glow reserved solely for the midnight celebration title & final countdown */
 .celebration-glow {
   text-shadow:
-    0 2px 24px rgba(212, 175, 55, 0.35),
-    0 0 60px rgba(212, 175, 55, 0.16);
+    0 2px 28px rgba(212, 175, 55, 0.48),
+    0 0 68px rgba(212, 175, 55, 0.24);
+}
+
+.celebration-gold-text {
+  background: linear-gradient(
+    110deg,
+    #f8f4ec 0%,
+    #f5dc93 26%,
+    #fffaf0 48%,
+    #d4af37 72%,
+    #f8f4ec 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 34px rgba(212, 175, 55, 0.34));
+  animation: champagneShimmer 6.5s ease-in-out infinite;
 }
 
 .digit-shadow {
@@ -54,11 +71,43 @@
     0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+@keyframes champagneShimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes celebrationEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-celebration-enter {
+  animation: celebrationEnter 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
-  .animate-slow-zoom {
+  .animate-slow-zoom,
+  .celebration-gold-text,
+  .animate-celebration-enter {
     animation: none !important;
-    transform: scale(1) !important;
+    transform: none !important;
+  }
+
+  .celebration-gold-text {
+    color: #f3dc99;
+    background: none;
   }
 
   .transition-transform,
