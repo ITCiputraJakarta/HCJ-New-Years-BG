@@ -21,6 +21,7 @@ import {
   type MusicMoodId,
 } from '../data/presets';
 import { TIMEZONE_OPTIONS, type TimezoneId } from '../utils/countdown';
+import { DEFAULT_YOUTUBE_TITLE, DEFAULT_YOUTUBE_URL, parseYouTubeVideo } from '../utils/youtube';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
@@ -31,6 +32,8 @@ interface SettingsDrawerProps {
   isMusicPlaying: boolean;
   onToggleMusic: () => void;
   customAudioName: string | null;
+  youtubeError: string | null;
+  onClearYoutubeError: () => void;
   onReplacePhotoSlot: (slotId: string, file: File) => void;
   onResetPhotoSlot: (slotId: string) => void;
   onUploadAudio: (file: File) => void;
@@ -64,6 +67,8 @@ export function SettingsDrawer({
   isMusicPlaying,
   onToggleMusic,
   customAudioName,
+  youtubeError,
+  onClearYoutubeError,
   onReplacePhotoSlot,
   onResetPhotoSlot,
   onUploadAudio,
@@ -418,15 +423,18 @@ export function SettingsDrawer({
 
             <div className="space-y-2">
               <span className="block text-xs text-[#E5DFD2]">Pilihan Musik</span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {MUSIC_TRACK_OPTIONS.map((track) => {
                   const active = settings.musicMood === track.id;
                   return (
                     <button
                       key={track.id}
                       type="button"
-                      onClick={() => onUpdate({ musicMood: track.id as MusicMoodId })}
-                      className={`min-h-[40px] cursor-pointer rounded-sm border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
+                      onClick={() => {
+                        onClearYoutubeError();
+                        onUpdate({ musicMood: track.id as MusicMoodId });
+                      }}
+                      className={`min-h-[40px] cursor-pointer rounded-sm border px-2 py-2 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] sm:text-xs ${
                         active
                           ? 'border-[#E5C87B] bg-[#D4AF37]/15 text-[#F8F4EC]'
                           : 'border-[#F8F4EC]/15 text-[#C7C2B6] hover:border-[#F8F4EC]/35 hover:text-[#F8F4EC]'
@@ -438,6 +446,61 @@ export function SettingsDrawer({
                 })}
               </div>
             </div>
+
+            {settings.musicMood === 'youtube' && (() => {
+              const parsed = parseYouTubeVideo(settings.youtubeUrl);
+              return (
+                <div className="space-y-2 rounded-sm border border-[#F8F4EC]/12 bg-[#050811]/55 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="youtube-url-input" className="text-xs font-medium text-[#E5DFD2]">
+                      Tautan YouTube (Loop Otomatis)
+                    </label>
+                    {settings.youtubeUrl !== DEFAULT_YOUTUBE_URL && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearYoutubeError();
+                          onUpdate({ youtubeUrl: DEFAULT_YOUTUBE_URL });
+                        }}
+                        className="cursor-pointer text-[11px] text-[#E5C87B] hover:underline"
+                      >
+                        Reset default
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="youtube-url-input"
+                    type="url"
+                    value={settings.youtubeUrl}
+                    onChange={(e) => {
+                      onClearYoutubeError();
+                      onUpdate({ youtubeUrl: e.target.value });
+                    }}
+                    placeholder={DEFAULT_YOUTUBE_URL}
+                    className="min-h-[38px] w-full rounded-sm border border-[#F8F4EC]/20 bg-[#050811]/85 px-2.5 py-1.5 text-xs text-[#F8F4EC] placeholder:text-[#C7C2B6]/50 focus:border-[#E5C87B] focus:outline-none"
+                  />
+                  {parsed ? (
+                    <p className="text-[11px] leading-relaxed text-[#E5DFD2]/80">
+                      ID aktif: <span className="font-medium text-[#F8F4EC]">{parsed.videoId}</span>
+                      {parsed.videoId === 'ohMO-rZXies' ? ` · ${DEFAULT_YOUTUBE_TITLE}` : ''}
+                      {parsed.hadRadioOrPlaylist ? ' (parameter playlist/radio dilepas otomatis agar hanya mengulang 1 lagu).' : ''}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-red-300">
+                      Tautan YouTube tidak valid. Masukkan URL youtube.com/watch?v=... atau youtu.be/...
+                    </p>
+                  )}
+                  {youtubeError && (
+                    <p className="text-[11px] leading-relaxed text-red-300">
+                      {youtubeError}
+                    </p>
+                  )}
+                  <p className="text-[11px] leading-relaxed text-[#C7C2B6]/80">
+                    Catatan acara: YouTube memerlukan koneksi internet dan berpotensi menampilkan iklan. Untuk cadangan bebas iklan/offline, gunakan <span className="text-[#F8F4EC]">Gala Klasik</span> atau <span className="text-[#F8F4EC]">Unggah Lagu Sendiri</span> (MP3).
+                  </p>
+                </div>
+              );
+            })()}
 
             <input
               ref={audioInputRef}

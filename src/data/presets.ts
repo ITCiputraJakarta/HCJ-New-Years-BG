@@ -1,4 +1,5 @@
 import type { TimezoneId } from '../utils/countdown';
+import { DEFAULT_YOUTUBE_URL } from '../utils/youtube';
 
 export interface HotelPhotoPreset {
   id: string;
@@ -38,7 +39,7 @@ export const HOTEL_PHOTO_PRESETS: HotelPhotoPreset[] = [
   },
 ];
 
-export type MusicMoodId = 'gala' | 'lounge' | 'custom';
+export type MusicMoodId = 'youtube' | 'gala' | 'lounge' | 'custom';
 export type FireworkIntensity = 'tenang' | 'meriah' | 'puncak';
 
 export interface MusicTrackOption {
@@ -48,6 +49,11 @@ export interface MusicTrackOption {
 }
 
 export const MUSIC_TRACK_OPTIONS: MusicTrackOption[] = [
+  {
+    id: 'youtube',
+    label: 'YouTube 2027',
+    subtitle: 'Welcome 2027 — Cake & Melodies (butuh internet)',
+  },
   {
     id: 'gala',
     label: 'Gala Klasik',
@@ -73,6 +79,7 @@ export interface CountdownSettings {
   fireworkIntensity: FireworkIntensity;
   fireworkSfx: boolean;
   musicMood: MusicMoodId;
+  youtubeUrl: string;
   volume: number;
   previewCelebration: boolean;
 }
@@ -88,7 +95,8 @@ export const DEFAULT_SETTINGS: CountdownSettings = {
   autoCyclePhotos: false,
   fireworkIntensity: 'meriah',
   fireworkSfx: true,
-  musicMood: 'gala',
+  musicMood: 'youtube',
+  youtubeUrl: DEFAULT_YOUTUBE_URL,
   volume: 0.55,
   previewCelebration: false,
 };

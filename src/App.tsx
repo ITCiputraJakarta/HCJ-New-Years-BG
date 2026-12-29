@@ -11,6 +11,7 @@ import { CountdownDisplay } from './components/CountdownDisplay';
 import { FireworksCanvas, type FireworksCanvasHandle } from './components/FireworksCanvas';
 import { PresentView } from './components/PresentView';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { YouTubeAudioPlayer } from './components/YouTubeAudioPlayer';
 import {
   DEFAULT_SETTINGS,
   HOTEL_PHOTO_PRESETS,
@@ -31,6 +32,7 @@ import {
   type PresentStateSnapshot,
   type PresentTransport,
 } from './utils/presentSync';
+import { parseYouTubeVideo } from './utils/youtube';
 
 export default function App() {
   const isPresentMode =
@@ -74,6 +76,7 @@ function OperatorApp() {
   const [isTvConnected, setIsTvConnected] = useState(false);
   const [autoSyncToTv, setAutoSyncToTv] = useState(false);
   const [lastPushNotice, setLastPushNotice] = useState<string | null>(null);
+  const [youtubeError, setYoutubeError] = useState<string | null>(null);
 
   const fireworksRef = useRef<FireworksCanvasHandle | null>(null);
   const audioRef = useRef<GalaAudioEngine | null>(null);
@@ -292,12 +295,23 @@ function OperatorApp() {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
 
+  const parsedYoutube = useMemo(
+    () => parseYouTubeVideo(settings.youtubeUrl),
+    [settings.youtubeUrl]
+  );
+
   const handleToggleMusic = useCallback(() => {
     const engine = audioRef.current;
     if (!engine) return;
+    if (!isMusicPlaying && settings.musicMood === 'youtube' && !parsedYoutube) {
+      setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
+      setIsSettingsOpen(true);
+      return;
+    }
+    setYoutubeError(null);
     const playing = engine.toggle();
     setIsMusicPlaying(playing);
-  }, []);
+  }, [isMusicPlaying, settings.musicMood, parsedYoutube]);
 
   const handleToggleFullscreen = useCallback(async () => {
     try {
@@ -423,6 +437,7 @@ function OperatorApp() {
     audioRef.current?.setCustomTrack(null);
     setCustomAudioName(null);
     setPhotoNotice(null);
+    setYoutubeError(null);
     setTestTargetMs(null);
     setLiveTarget(getNextNewYearTarget(Date.now(), DEFAULT_SETTINGS.timezone));
     setSettings(DEFAULT_SETTINGS);
@@ -643,6 +658,22 @@ function OperatorApp() {
         </div>
       </footer>
 
+      {/* Operator-only YouTube background music player (never shown on TV Present view) */}
+      {parsedYoutube && (
+        <YouTubeAudioPlayer
+          active={settings.musicMood === 'youtube'}
+          isPlaying={isMusicPlaying}
+          videoId={parsedYoutube.videoId}
+          volume={settings.volume}
+          errorMessage={youtubeError}
+          onStop={() => {
+            audioRef.current?.pause();
+            setIsMusicPlaying(false);
+          }}
+          onError={setYoutubeError}
+        />
+      )}
+
       {/* Customization Drawer */}
       <SettingsDrawer
         isOpen={isSettingsOpen}
@@ -653,6 +684,8 @@ function OperatorApp() {
         isMusicPlaying={isMusicPlaying}
         onToggleMusic={handleToggleMusic}
         customAudioName={customAudioName}
+        youtubeError={youtubeError}
+        onClearYoutubeError={() => setYoutubeError(null)}
         onReplacePhotoSlot={handleReplacePhotoSlot}
         onResetPhotoSlot={handleResetPhotoSlot}
         onUploadAudio={handleUploadAudio}

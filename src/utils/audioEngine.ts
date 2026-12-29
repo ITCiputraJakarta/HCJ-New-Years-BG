@@ -171,6 +171,18 @@ export class GalaAudioEngine {
   }
 
   private startActiveSource(): void {
+    if (this.mood === 'youtube') {
+      this.stopSynthLoop();
+      if (this.customAudioEl) {
+        this.customAudioEl.pause();
+      }
+      if (this.musicGain && this.ctx) {
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+      }
+      return;
+    }
+
     if (this.mood === 'custom' && this.customAudioEl) {
       this.stopSynthLoop();
       this.customAudioEl.volume = this.volume;
@@ -187,7 +199,7 @@ export class GalaAudioEngine {
     this.playChordStep();
     const stepMs = this.mood === 'gala' ? 4200 : 4800;
     this.loopTimer = window.setInterval(() => {
-      if (this.isPlaying && this.mood !== 'custom') {
+      if (this.isPlaying && this.mood !== 'custom' && this.mood !== 'youtube') {
         this.playChordStep();
       }
     }, stepMs);

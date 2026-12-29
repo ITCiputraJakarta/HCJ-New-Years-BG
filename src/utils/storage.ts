@@ -63,6 +63,16 @@ export function loadSettings(): CountdownSettings {
         ? Math.max(0, Math.min(1, parsed.volume))
         : DEFAULT_SETTINGS.volume;
 
+    const safeYoutubeUrl =
+      typeof parsed.youtubeUrl === 'string' && parsed.youtubeUrl.trim().length > 0
+        ? parsed.youtubeUrl.trim()
+        : DEFAULT_SETTINGS.youtubeUrl;
+
+    const safeMusicMood =
+      parsed.musicMood === 'custom'
+        ? DEFAULT_SETTINGS.musicMood
+        : parsed.musicMood ?? DEFAULT_SETTINGS.musicMood;
+
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
@@ -70,6 +80,8 @@ export function loadSettings(): CountdownSettings {
       celebrationTitle: migratedTitle,
       photoId: migratePhotoId(parsed.photoId),
       photoOverrides,
+      musicMood: safeMusicMood,
+      youtubeUrl: safeYoutubeUrl,
       volume: safeVolume,
       // Always start outside preview mode on fresh reload so the live countdown is shown
       previewCelebration: false,
