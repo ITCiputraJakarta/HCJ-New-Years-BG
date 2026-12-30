@@ -11,7 +11,7 @@ import { CountdownDisplay } from './components/CountdownDisplay';
 import { FireworksCanvas, type FireworksCanvasHandle } from './components/FireworksCanvas';
 import { PresentView } from './components/PresentView';
 import { SettingsDrawer } from './components/SettingsDrawer';
-import { YouTubeAudioPlayer } from './components/YouTubeAudioPlayer';
+import { YouTubeAudioPlayer, preloadYouTubeIframeApi } from './components/YouTubeAudioPlayer';
 import {
   DEFAULT_SETTINGS,
   HOTEL_PHOTO_PRESETS,
@@ -33,6 +33,7 @@ import {
   type PresentTransport,
 } from './utils/presentSync';
 import { parseYouTubeVideo } from './utils/youtube';
+import { shouldAutoStartMusicOnFinalTen } from './utils/musicTrigger';
 
 export default function App() {
   const isPresentMode =
@@ -85,6 +86,7 @@ function OperatorApp() {
   const lastTvAliveRef = useRef(0);
   const publishedSnapshotRef = useRef<PresentStateSnapshot | null>(null);
   const pushNoticeTimerRef = useRef<number | null>(null);
+  const hasAutoStartedForTargetRef = useRef<number | null>(null);
 
   // Initialize audio engine once
   useEffect(() => {
@@ -274,6 +276,54 @@ function OperatorApp() {
   const isTestActive = testTargetMs !== null || settings.previewCelebration;
   const prevCelebrationRef = useRef(isCelebration);
 
+  const parsedYoutube = useMemo(
+    () => parseYouTubeVideo(settings.youtubeUrl),
+    [settings.youtubeUrl]
+  );
+
+  // Pre-warm YouTube IFrame API during the final minute so 23:59:50 starts smoothly
+  useEffect(() => {
+    if (
+      settings.autoStartMusicOnFinalTen &&
+      settings.musicMood === 'youtube' &&
+      parsedYoutube &&
+      (snapshot.phase === 'final-minute' || snapshot.phase === 'final-ten')
+    ) {
+      preloadYouTubeIframeApi();
+    }
+  }, [settings.autoStartMusicOnFinalTen, settings.musicMood, parsedYoutube, snapshot.phase]);
+
+  // Automatically start music when entering the final 10 seconds (real 2027 countdown or ?test=10)
+  useEffect(() => {
+    if (
+      shouldAutoStartMusicOnFinalTen({
+        enabled: settings.autoStartMusicOnFinalTen,
+        phase: snapshot.phase,
+        isCelebration,
+        isMusicPlaying,
+        activeTargetMs,
+        lastTriggeredTargetMs: hasAutoStartedForTargetRef.current,
+      })
+    ) {
+      hasAutoStartedForTargetRef.current = activeTargetMs;
+      if (settings.musicMood === 'youtube' && !parsedYoutube) {
+        setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
+        return;
+      }
+      setYoutubeError(null);
+      audioRef.current?.play();
+      setIsMusicPlaying(true);
+    }
+  }, [
+    settings.autoStartMusicOnFinalTen,
+    settings.musicMood,
+    parsedYoutube,
+    snapshot.phase,
+    isCelebration,
+    isMusicPlaying,
+    activeTargetMs,
+  ]);
+
   useEffect(() => {
     if (isCelebration && !prevCelebrationRef.current) {
       audioRef.current?.playCelebrationFanfare();
@@ -294,11 +344,6 @@ function OperatorApp() {
   const handleUpdateSettings = useCallback((partial: Partial<CountdownSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
-
-  const parsedYoutube = useMemo(
-    () => parseYouTubeVideo(settings.youtubeUrl),
-    [settings.youtubeUrl]
-  );
 
   const handleToggleMusic = useCallback(() => {
     const engine = audioRef.current;
@@ -335,11 +380,23 @@ function OperatorApp() {
 
   const handleStartTestCountdown = useCallback(() => {
     const freshNow = Date.now();
+    const newTestTarget = computeTestTargetMs(freshNow, 10);
     setNowMs(freshNow);
     setSettings((prev) => ({ ...prev, previewCelebration: false }));
-    setTestTargetMs(computeTestTargetMs(freshNow, 10));
+    setTestTargetMs(newTestTarget);
     setIsSettingsOpen(false);
-  }, []);
+
+    if (settings.autoStartMusicOnFinalTen) {
+      hasAutoStartedForTargetRef.current = newTestTarget;
+      if (settings.musicMood === 'youtube' && !parsedYoutube) {
+        setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
+      } else {
+        setYoutubeError(null);
+        audioRef.current?.play();
+        setIsMusicPlaying(true);
+      }
+    }
+  }, [settings.autoStartMusicOnFinalTen, settings.musicMood, parsedYoutube]);
 
   const handlePreviewCelebration = useCallback(() => {
     setTestTargetMs(null);
@@ -353,6 +410,7 @@ function OperatorApp() {
   }, []);
 
   const handleExitPreview = useCallback(() => {
+    hasAutoStartedForTargetRef.current = null;
     setTestTargetMs(null);
     setSettings((prev) => ({ ...prev, previewCelebration: false }));
   }, []);
@@ -435,6 +493,7 @@ function OperatorApp() {
   const handleReset = useCallback(() => {
     resetSettingsStorage();
     audioRef.current?.setCustomTrack(null);
+    hasAutoStartedForTargetRef.current = null;
     setCustomAudioName(null);
     setPhotoNotice(null);
     setYoutubeError(null);

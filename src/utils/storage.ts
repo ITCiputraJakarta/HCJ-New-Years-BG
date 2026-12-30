@@ -73,6 +73,11 @@ export function loadSettings(): CountdownSettings {
         ? DEFAULT_SETTINGS.musicMood
         : parsed.musicMood ?? DEFAULT_SETTINGS.musicMood;
 
+    const safeAutoStartMusic =
+      typeof parsed.autoStartMusicOnFinalTen === 'boolean'
+        ? parsed.autoStartMusicOnFinalTen
+        : DEFAULT_SETTINGS.autoStartMusicOnFinalTen;
+
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
@@ -82,6 +87,7 @@ export function loadSettings(): CountdownSettings {
       photoOverrides,
       musicMood: safeMusicMood,
       youtubeUrl: safeYoutubeUrl,
+      autoStartMusicOnFinalTen: safeAutoStartMusic,
       volume: safeVolume,
       // Always start outside preview mode on fresh reload so the live countdown is shown
       previewCelebration: false,

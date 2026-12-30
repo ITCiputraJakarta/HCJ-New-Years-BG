@@ -80,6 +80,7 @@ export interface CountdownSettings {
   fireworkSfx: boolean;
   musicMood: MusicMoodId;
   youtubeUrl: string;
+  autoStartMusicOnFinalTen: boolean;
   volume: number;
   previewCelebration: boolean;
 }
@@ -97,6 +98,7 @@ export const DEFAULT_SETTINGS: CountdownSettings = {
   fireworkSfx: true,
   musicMood: 'youtube',
   youtubeUrl: DEFAULT_YOUTUBE_URL,
+  autoStartMusicOnFinalTen: true,
   volume: 0.55,
   previewCelebration: false,
 };

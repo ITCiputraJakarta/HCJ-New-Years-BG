@@ -39,6 +39,13 @@ declare global {
 
 let ytApiPromise: Promise<YTNamespace> | null = null;
 
+export function preloadYouTubeIframeApi(): void {
+  if (typeof window === 'undefined' || window.YT?.Player) return;
+  void loadYouTubeIframeApi().catch(() => {
+    // Silent preload failure; real error is surfaced when playback starts
+  });
+}
+
 function loadYouTubeIframeApi(): Promise<YTNamespace> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Window unavailable'));
@@ -172,6 +179,7 @@ export function YouTubeAudioPlayer({
             playsinline: 1,
             loop: 1,
             playlist: videoId,
+            origin: window.location.origin,
           },
           events: {
             onReady: (event) => {
@@ -218,7 +226,7 @@ export function YouTubeAudioPlayer({
   return (
     <div
       data-testid="youtube-operator-player"
-      className="fixed right-5 bottom-20 z-40 w-[248px] overflow-hidden rounded-sm border border-[#E5C87B]/50 bg-[#080D1B]/95 shadow-2xl sm:right-8"
+      className="fixed right-4 bottom-28 z-40 w-[216px] overflow-hidden rounded-sm border border-[#E5C87B]/50 bg-[#080D1B]/95 shadow-2xl sm:right-8 sm:bottom-20 sm:w-[248px]"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between border-b border-[#F8F4EC]/12 px-2.5 py-1.5">

@@ -496,7 +496,7 @@ export function SettingsDrawer({
                     </p>
                   )}
                   <p className="text-[11px] leading-relaxed text-[#C7C2B6]/80">
-                    Catatan acara: YouTube memerlukan koneksi internet dan berpotensi menampilkan iklan. Untuk cadangan bebas iklan/offline, gunakan <span className="text-[#F8F4EC]">Gala Klasik</span> atau <span className="text-[#F8F4EC]">Unggah Lagu Sendiri</span> (MP3).
+                    Catatan acara: klik halaman sekali sebelum 23:59 agar browser mengizinkan putar otomatis di 10 detik terakhir. YouTube butuh internet dan bisa menampilkan iklan; gunakan <span className="text-[#F8F4EC]">Gala Klasik</span> atau <span className="text-[#F8F4EC]">Unggah Lagu Sendiri</span> (MP3) untuk cadangan offline.
                   </p>
                 </div>
               );
@@ -536,6 +536,16 @@ export function SettingsDrawer({
                 </p>
               )}
             </div>
+
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 text-sm text-[#E5DFD2]">
+              <span>Putar musik otomatis saat 10 detik terakhir</span>
+              <input
+                type="checkbox"
+                checked={settings.autoStartMusicOnFinalTen}
+                onChange={(e) => onUpdate({ autoStartMusicOnFinalTen: e.target.checked })}
+                className="h-4 w-4 accent-[#D4AF37]"
+              />
+            </label>
 
             <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 text-sm text-[#E5DFD2]">
               <span>Suara letusan kembang api</span>
