@@ -96,16 +96,68 @@
   animation: celebrationEnter 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes yearReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.84);
+    letter-spacing: 0.16em;
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.04);
+    letter-spacing: 0.05em;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    letter-spacing: 0.06em;
+  }
+}
+
+@keyframes yearBreath {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.038);
+  }
+}
+
+.animate-year-2027 {
+  background: linear-gradient(
+    115deg,
+    #fffaf0 0%,
+    #f3dc99 24%,
+    #ffffff 46%,
+    #d4af37 68%,
+    #f8f4ec 86%,
+    #f3dc99 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 36px rgba(212, 175, 55, 0.48));
+  will-change: transform, background-position;
+  animation:
+    yearReveal 980ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    champagneShimmer 4.8s ease-in-out 980ms infinite,
+    yearBreath 3.4s ease-in-out 980ms infinite;
+}
+
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   .animate-slow-zoom,
   .celebration-gold-text,
-  .animate-celebration-enter {
+  .animate-celebration-enter,
+  .animate-year-2027 {
     animation: none !important;
     transform: none !important;
   }
 
-  .celebration-gold-text {
+  .celebration-gold-text,
+  .animate-year-2027 {
     color: #f3dc99;
     background: none;
   }

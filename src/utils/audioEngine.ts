@@ -42,6 +42,11 @@ export class GalaAudioEngine {
   private mood: MusicMoodId = 'gala';
   private loopTimer: number | null = null;
   private chordIndex = 0;
+  private onEndedCallback: (() => void) | null = null;
+
+  public setOnEnded(cb: (() => void) | null): void {
+    this.onEndedCallback = cb;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -128,8 +133,13 @@ export class GalaAudioEngine {
     this.customAudioUrl = URL.createObjectURL(file);
     this.customAudioName = file.name;
     const el = new Audio(this.customAudioUrl);
-    el.loop = true;
+    el.loop = false;
     el.volume = this.volume;
+    el.addEventListener('ended', () => {
+      this.isPlaying = false;
+      this.stopActiveSource();
+      this.onEndedCallback?.();
+    });
     this.customAudioEl = el;
     this.mood = 'custom';
 

@@ -10,7 +10,8 @@ test('parseYouTubeVideo extracts ohMO-rZXies and strips RD mix/radio params', ()
   assert.equal(parsed.hadRadioOrPlaylist, true);
   assert.equal(parsed.canonicalUrl, 'https://www.youtube.com/watch?v=ohMO-rZXies');
   assert.ok(parsed.embedUrl.includes('start=2'));
-  assert.ok(parsed.embedUrl.includes('loop=1&playlist=ohMO-rZXies'));
+  assert.ok(!parsed.embedUrl.includes('loop=1'));
+  assert.ok(!parsed.embedUrl.includes('playlist='));
   assert.ok(!parsed.embedUrl.includes('RDohMO-rZXies'));
 });
 

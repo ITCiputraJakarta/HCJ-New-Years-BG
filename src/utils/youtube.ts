@@ -61,7 +61,7 @@ export function parseYouTubeVideo(input: string): ParsedYouTubeSource | null {
   return {
     videoId,
     canonicalUrl: `https://www.youtube.com/watch?v=${videoId}`,
-    embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&start=${DEFAULT_YOUTUBE_START_SECONDS}&loop=1&playlist=${videoId}&rel=0&playsinline=1`,
+    embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&start=${DEFAULT_YOUTUBE_START_SECONDS}&rel=0&playsinline=1`,
     hadRadioOrPlaylist,
   };
 }

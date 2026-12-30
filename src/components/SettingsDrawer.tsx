@@ -487,7 +487,7 @@ export function SettingsDrawer({
                 <div className="space-y-2 rounded-sm border border-[#F8F4EC]/12 bg-[#050811]/55 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="youtube-url-input" className="text-xs font-medium text-[#E5DFD2]">
-                      Tautan YouTube (Loop Otomatis)
+                      Tautan YouTube (Putar 1×, Mulai 0:02)
                     </label>
                     {settings.youtubeUrl !== DEFAULT_YOUTUBE_URL && (
                       <button
@@ -517,7 +517,7 @@ export function SettingsDrawer({
                     <p className="text-[11px] leading-relaxed text-[#E5DFD2]/80">
                       ID aktif: <span className="font-medium text-[#F8F4EC]">{parsed.videoId}</span>
                       {parsed.videoId === 'ohMO-rZXies' ? ` · ${DEFAULT_YOUTUBE_TITLE}` : ''}
-                      {parsed.hadRadioOrPlaylist ? ' (parameter playlist/radio dilepas otomatis agar hanya mengulang 1 lagu).' : ''}
+                      {parsed.hadRadioOrPlaylist ? ' (parameter playlist/radio dilepas otomatis agar hanya memutar 1 lagu sekali).' : ''}
                     </p>
                   ) : (
                     <p className="text-[11px] text-red-300">

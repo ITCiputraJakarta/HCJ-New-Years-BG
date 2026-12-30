@@ -99,9 +99,13 @@ function OperatorApp() {
     engine.setVolume(settings.volume);
     engine.setSfxEnabled(settings.fireworkSfx);
     engine.setMood(settings.musicMood);
+    engine.setOnEnded(() => {
+      setIsMusicPlaying(false);
+    });
     audioRef.current = engine;
 
     return () => {
+      engine.setOnEnded(null);
       engine.dispose();
       audioRef.current = null;
     };

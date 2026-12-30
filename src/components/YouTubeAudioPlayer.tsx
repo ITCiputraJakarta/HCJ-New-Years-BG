@@ -127,11 +127,13 @@ export function YouTubeAudioPlayer({
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
   const startSecondsRef = useRef(startSeconds);
+  const onStopRef = useRef(onStop);
   const onErrorRef = useRef(onError);
 
   isPlayingRef.current = isPlaying;
   volumeRef.current = volume;
   startSecondsRef.current = startSeconds;
+  onStopRef.current = onStop;
   onErrorRef.current = onError;
 
   const destroyPlayer = () => {
@@ -185,8 +187,6 @@ export function YouTubeAudioPlayer({
             rel: 0,
             playsinline: 1,
             start: startSecondsRef.current,
-            loop: 1,
-            playlist: videoId,
             origin: window.location.origin,
           },
           events: {
@@ -204,13 +204,9 @@ export function YouTubeAudioPlayer({
               }
             },
             onStateChange: (event) => {
-              if (event.data === (YT.PlayerState?.ENDED ?? 0) && isPlayingRef.current) {
-                try {
-                  playerRef.current?.seekTo(startSecondsRef.current, true);
-                } catch {
-                  // Ignore seek errors
-                }
-                playerRef.current?.playVideo();
+              // Play once only: turn music OFF cleanly when track ends
+              if (event.data === (YT.PlayerState?.ENDED ?? 0)) {
+                onStopRef.current();
               }
             },
             onError: (event) => {
