@@ -30,7 +30,10 @@ interface SettingsDrawerProps {
   onUpdate: (partial: Partial<CountdownSettings>) => void;
   onReset: () => void;
   isMusicPlaying: boolean;
+  isMusicArmed: boolean;
+  musicButtonMode: 'play-now' | 'arm-standby' | 'cancel-standby' | 'stop-playing';
   onToggleMusic: () => void;
+  onPreviewMusicNow: () => void;
   customAudioName: string | null;
   youtubeError: string | null;
   onClearYoutubeError: () => void;
@@ -65,7 +68,10 @@ export function SettingsDrawer({
   onUpdate,
   onReset,
   isMusicPlaying,
+  isMusicArmed,
+  musicButtonMode,
   onToggleMusic,
+  onPreviewMusicNow,
   customAudioName,
   youtubeError,
   onClearYoutubeError,
@@ -379,29 +385,57 @@ export function SettingsDrawer({
               Musik Latar &amp; Suara
             </h3>
 
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={onToggleMusic}
-                aria-pressed={isMusicPlaying}
-                className={`flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
-                  isMusicPlaying
-                    ? 'border-[#E5C87B] bg-[#D4AF37]/20 text-[#F8F4EC]'
-                    : 'border-[#F8F4EC]/25 bg-transparent text-[#F8F4EC] hover:border-[#E5C87B]/60'
-                }`}
-              >
-                {isMusicPlaying ? (
-                  <>
-                    <Volume2 className="h-4 w-4 text-[#E5C87B]" />
-                    <span>Matikan Musik</span>
-                  </>
-                ) : (
-                  <>
-                    <VolumeX className="h-4 w-4" />
-                    <span>Putar Musik</span>
-                  </>
-                )}
-              </button>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleMusic}
+                  aria-pressed={isMusicPlaying || isMusicArmed}
+                  className={`flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
+                    isMusicPlaying || isMusicArmed
+                      ? 'border-[#E5C87B] bg-[#D4AF37]/20 text-[#F8F4EC]'
+                      : 'border-[#F8F4EC]/25 bg-transparent text-[#F8F4EC] hover:border-[#E5C87B]/60'
+                  }`}
+                >
+                  {isMusicPlaying ? (
+                    <>
+                      <Volume2 className="h-4 w-4 text-[#E5C87B]" />
+                      <span>Matikan Musik</span>
+                    </>
+                  ) : isMusicArmed ? (
+                    <>
+                      <Volume2 className="h-4 w-4 text-[#E5C87B]" />
+                      <span>Siaga 10 Detik (Aktif)</span>
+                    </>
+                  ) : musicButtonMode === 'arm-standby' ? (
+                    <>
+                      <VolumeX className="h-4 w-4" />
+                      <span>Siagakan untuk 10 Detik</span>
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="h-4 w-4" />
+                      <span>Putar Musik</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              {!isMusicPlaying && (musicButtonMode === 'arm-standby' || musicButtonMode === 'cancel-standby') && (
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] leading-snug text-[#E5DFD2]/80">
+                    {isMusicArmed
+                      ? 'Standby aktif — musik akan otomatis berputar dari detik ke-2 (0:02) saat 10 detik terakhir.'
+                      : 'Klik untuk standby agar musik otomatis menyala di 10 detik terakhir.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onPreviewMusicNow}
+                    className="shrink-0 cursor-pointer rounded-sm border border-[#F8F4EC]/20 px-2.5 py-1.5 text-[11px] font-medium text-[#E5C87B] transition-colors hover:border-[#E5C87B] hover:bg-[#E5C87B]/10"
+                  >
+                    Uji Suara
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">

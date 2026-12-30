@@ -144,6 +144,31 @@ export class GalaAudioEngine {
     return this.customAudioName;
   }
 
+  /** Silently unlocks Web Audio on a user gesture without starting audible music (for Standby mode). */
+  public unlock(): void {
+    this.ensureContext();
+  }
+
+  /** Starts (or rewinds and restarts from startSeconds, default 0:02) the active music source. */
+  public restartFromStart(startSeconds = 2): void {
+    this.ensureContext();
+    this.chordIndex = 0;
+    if (this.customAudioEl) {
+      try {
+        const safeStart = Math.max(0, startSeconds);
+        this.customAudioEl.currentTime =
+          Number.isFinite(this.customAudioEl.duration) && this.customAudioEl.duration > safeStart
+            ? safeStart
+            : 0;
+      } catch {
+        // Ignore seek errors before metadata is loaded
+      }
+    }
+    this.stopSynthLoop();
+    this.isPlaying = true;
+    this.startActiveSource();
+  }
+
   public play(): void {
     if (this.isPlaying) return;
     this.ensureContext();

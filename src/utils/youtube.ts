@@ -1,4 +1,5 @@
 export const DEFAULT_YOUTUBE_VIDEO_ID = 'ohMO-rZXies';
+export const DEFAULT_YOUTUBE_START_SECONDS = 2;
 export const DEFAULT_YOUTUBE_URL = `https://www.youtube.com/watch?v=${DEFAULT_YOUTUBE_VIDEO_ID}`;
 export const DEFAULT_YOUTUBE_TITLE = 'Welcome 2027 | The Celebration Begins (Cake & Melodies)';
 
@@ -60,7 +61,7 @@ export function parseYouTubeVideo(input: string): ParsedYouTubeSource | null {
   return {
     videoId,
     canonicalUrl: `https://www.youtube.com/watch?v=${videoId}`,
-    embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}&rel=0&playsinline=1`,
+    embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&start=${DEFAULT_YOUTUBE_START_SECONDS}&loop=1&playlist=${videoId}&rel=0&playsinline=1`,
     hadRadioOrPlaylist,
   };
 }

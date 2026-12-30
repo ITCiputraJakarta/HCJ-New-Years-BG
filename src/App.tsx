@@ -33,7 +33,10 @@ import {
   type PresentTransport,
 } from './utils/presentSync';
 import { parseYouTubeVideo } from './utils/youtube';
-import { shouldAutoStartMusicOnFinalTen } from './utils/musicTrigger';
+import {
+  resolveMusicButtonMode,
+  shouldAutoStartMusicOnFinalTen,
+} from './utils/musicTrigger';
 
 export default function App() {
   const isPresentMode =
@@ -70,6 +73,8 @@ function OperatorApp() {
   });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isMusicArmed, setIsMusicArmed] = useState(false);
+  const [musicRestartNonce, setMusicRestartNonce] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [customAudioName, setCustomAudioName] = useState<string | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
@@ -293,7 +298,7 @@ function OperatorApp() {
     }
   }, [settings.autoStartMusicOnFinalTen, settings.musicMood, parsedYoutube, snapshot.phase]);
 
-  // Automatically start music when entering the final 10 seconds (real 2027 countdown or ?test=10)
+  // Automatically start music from 0:00 when entering the final 10 seconds (real 2027 countdown or ?test=10)
   useEffect(() => {
     if (
       shouldAutoStartMusicOnFinalTen({
@@ -301,17 +306,20 @@ function OperatorApp() {
         phase: snapshot.phase,
         isCelebration,
         isMusicPlaying,
+        isMusicArmed,
         activeTargetMs,
         lastTriggeredTargetMs: hasAutoStartedForTargetRef.current,
       })
     ) {
       hasAutoStartedForTargetRef.current = activeTargetMs;
+      setIsMusicArmed(false);
       if (settings.musicMood === 'youtube' && !parsedYoutube) {
         setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
         return;
       }
       setYoutubeError(null);
-      audioRef.current?.play();
+      setMusicRestartNonce((n) => n + 1);
+      audioRef.current?.restartFromStart();
       setIsMusicPlaying(true);
     }
   }, [
@@ -321,6 +329,7 @@ function OperatorApp() {
     snapshot.phase,
     isCelebration,
     isMusicPlaying,
+    isMusicArmed,
     activeTargetMs,
   ]);
 
@@ -342,21 +351,76 @@ function OperatorApp() {
   const photoFailed = !isOverriddenSlot && Boolean(failedImageIds[activePreset.id]);
 
   const handleUpdateSettings = useCallback((partial: Partial<CountdownSettings>) => {
+    if (partial.autoStartMusicOnFinalTen === false) {
+      setIsMusicArmed(false);
+    }
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
 
-  const handleToggleMusic = useCallback(() => {
+  const musicButtonMode = resolveMusicButtonMode({
+    autoStartEnabled: settings.autoStartMusicOnFinalTen,
+    phase: snapshot.phase,
+    isCelebration,
+    isMusicPlaying,
+    isMusicArmed,
+  });
+
+  const handlePreviewMusicNow = useCallback(() => {
     const engine = audioRef.current;
     if (!engine) return;
-    if (!isMusicPlaying && settings.musicMood === 'youtube' && !parsedYoutube) {
+    if (settings.musicMood === 'youtube' && !parsedYoutube) {
       setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
       setIsSettingsOpen(true);
       return;
     }
     setYoutubeError(null);
-    const playing = engine.toggle();
-    setIsMusicPlaying(playing);
-  }, [isMusicPlaying, settings.musicMood, parsedYoutube]);
+    setIsMusicArmed(false);
+    setMusicRestartNonce((n) => n + 1);
+    engine.restartFromStart();
+    setIsMusicPlaying(true);
+  }, [settings.musicMood, parsedYoutube]);
+
+  const handleToggleMusic = useCallback(() => {
+    const engine = audioRef.current;
+    if (!engine) return;
+
+    if (musicButtonMode === 'stop-playing') {
+      engine.pause();
+      setIsMusicPlaying(false);
+      return;
+    }
+
+    if (musicButtonMode === 'arm-standby') {
+      if (settings.musicMood === 'youtube' && !parsedYoutube) {
+        setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
+        setIsSettingsOpen(true);
+        return;
+      }
+      setYoutubeError(null);
+      engine.unlock();
+      if (settings.musicMood === 'youtube') {
+        preloadYouTubeIframeApi();
+      }
+      setIsMusicArmed(true);
+      return;
+    }
+
+    if (musicButtonMode === 'cancel-standby') {
+      setIsMusicArmed(false);
+      return;
+    }
+
+    if (settings.musicMood === 'youtube' && !parsedYoutube) {
+      setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
+      setIsSettingsOpen(true);
+      return;
+    }
+    setYoutubeError(null);
+    setIsMusicArmed(false);
+    setMusicRestartNonce((n) => n + 1);
+    engine.restartFromStart();
+    setIsMusicPlaying(true);
+  }, [musicButtonMode, settings.musicMood, parsedYoutube]);
 
   const handleToggleFullscreen = useCallback(async () => {
     try {
@@ -388,11 +452,14 @@ function OperatorApp() {
 
     if (settings.autoStartMusicOnFinalTen) {
       hasAutoStartedForTargetRef.current = newTestTarget;
+      setIsMusicArmed(false);
       if (settings.musicMood === 'youtube' && !parsedYoutube) {
         setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
       } else {
         setYoutubeError(null);
-        audioRef.current?.play();
+        // Always restart from 0:00 on every 10-second test click
+        setMusicRestartNonce((n) => n + 1);
+        audioRef.current?.restartFromStart();
         setIsMusicPlaying(true);
       }
     }
@@ -413,7 +480,14 @@ function OperatorApp() {
     hasAutoStartedForTargetRef.current = null;
     setTestTargetMs(null);
     setSettings((prev) => ({ ...prev, previewCelebration: false }));
-  }, []);
+
+    const realSnap = computeCountdown(Date.now(), liveTarget.targetMs);
+    if (!realSnap.isComplete && realSnap.phase !== 'final-ten') {
+      audioRef.current?.pause();
+      setIsMusicPlaying(false);
+      setIsMusicArmed(settings.autoStartMusicOnFinalTen);
+    }
+  }, [liveTarget.targetMs, settings.autoStartMusicOnFinalTen]);
 
   const handleStageClick = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
@@ -474,9 +548,10 @@ function OperatorApp() {
     const name = engine.setCustomTrack(file);
     if (name) {
       setCustomAudioName(name);
+      setIsMusicArmed(false);
       setSettings((prev) => ({ ...prev, musicMood: 'custom' }));
       if (!engine.getIsPlaying()) {
-        engine.play();
+        engine.restartFromStart();
         setIsMusicPlaying(true);
       }
     }
@@ -492,8 +567,11 @@ function OperatorApp() {
 
   const handleReset = useCallback(() => {
     resetSettingsStorage();
+    audioRef.current?.pause();
     audioRef.current?.setCustomTrack(null);
     hasAutoStartedForTargetRef.current = null;
+    setIsMusicPlaying(false);
+    setIsMusicArmed(false);
     setCustomAudioName(null);
     setPhotoNotice(null);
     setYoutubeError(null);
@@ -619,23 +697,46 @@ function OperatorApp() {
           <button
             type="button"
             onClick={handleToggleMusic}
-            aria-pressed={isMusicPlaying}
-            aria-label={isMusicPlaying ? 'Matikan musik latar' : 'Putar musik latar'}
-            title={isMusicPlaying ? 'Matikan musik latar (M)' : 'Putar musik latar (M)'}
-            data-music-playing={isMusicPlaying ? 'true' : 'false'}
-            className={`flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-sm border px-3.5 py-2 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B] sm:min-h-[40px] sm:px-4 sm:text-sm ${
+            aria-pressed={isMusicPlaying || isMusicArmed}
+            aria-label={
               isMusicPlaying
+                ? 'Matikan musik latar'
+                : isMusicArmed
+                  ? 'Batalkan siaga musik'
+                  : musicButtonMode === 'arm-standby'
+                    ? 'Siagakan musik untuk 10 detik terakhir'
+                    : 'Putar musik latar'
+            }
+            title={
+              isMusicPlaying
+                ? 'Matikan musik latar (M)'
+                : isMusicArmed
+                  ? 'Standby aktif — akan otomatis berputar saat 10 detik terakhir (M)'
+                  : musicButtonMode === 'arm-standby'
+                    ? 'Siagakan musik agar otomatis berputar saat 10 detik terakhir (M)'
+                    : 'Putar musik latar (M)'
+            }
+            data-music-playing={isMusicPlaying ? 'true' : 'false'}
+            data-music-state={isMusicPlaying ? 'playing' : isMusicArmed ? 'armed' : 'idle'}
+            className={`flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-sm border px-3.5 py-2 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C87B] sm:min-h-[40px] sm:px-4 sm:text-sm ${
+              isMusicPlaying || isMusicArmed
                 ? 'border-[#E5C87B]/75 bg-[#D4AF37]/20 text-[#F8F4EC]'
                 : 'border-[#F8F4EC]/25 bg-[#050811]/55 text-[#F8F4EC] hover:border-[#E5C87B]/60'
             }`}
           >
-            {isMusicPlaying ? (
+            {isMusicPlaying || isMusicArmed ? (
               <Volume2 className="h-4 w-4 text-[#E5C87B]" />
             ) : (
               <VolumeX className="h-4 w-4" />
             )}
             <span className="hidden sm:inline">
-              {isMusicPlaying ? 'Matikan Musik' : 'Putar Musik'}
+              {isMusicPlaying
+                ? 'Matikan Musik'
+                : isMusicArmed
+                  ? 'Siaga 10 Detik'
+                  : musicButtonMode === 'arm-standby'
+                    ? 'Siagakan Musik'
+                    : 'Putar Musik'}
             </span>
           </button>
 
@@ -724,6 +825,7 @@ function OperatorApp() {
           isPlaying={isMusicPlaying}
           videoId={parsedYoutube.videoId}
           volume={settings.volume}
+          restartNonce={musicRestartNonce}
           errorMessage={youtubeError}
           onStop={() => {
             audioRef.current?.pause();
@@ -741,7 +843,10 @@ function OperatorApp() {
         onUpdate={handleUpdateSettings}
         onReset={handleReset}
         isMusicPlaying={isMusicPlaying}
+        isMusicArmed={isMusicArmed}
+        musicButtonMode={musicButtonMode}
         onToggleMusic={handleToggleMusic}
+        onPreviewMusicNow={handlePreviewMusicNow}
         customAudioName={customAudioName}
         youtubeError={youtubeError}
         onClearYoutubeError={() => setYoutubeError(null)}

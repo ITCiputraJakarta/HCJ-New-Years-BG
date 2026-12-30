@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { getYouTubeErrorMessage } from '../utils/youtube';
+import { DEFAULT_YOUTUBE_START_SECONDS, getYouTubeErrorMessage } from '../utils/youtube';
 
 interface YTPlayerInstance {
   playVideo: () => void;
   pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
   setVolume: (volume: number) => void;
-  loadVideoById: (params: { videoId: string }) => void;
+  loadVideoById: (params: { videoId: string; startSeconds?: number }) => void;
   destroy: () => void;
 }
 
@@ -96,7 +97,9 @@ interface YouTubeAudioPlayerProps {
   active: boolean;
   isPlaying: boolean;
   videoId: string;
+  startSeconds?: number;
   volume: number;
+  restartNonce: number;
   errorMessage: string | null;
   onStop: () => void;
   onError: (message: string | null) => void;
@@ -110,7 +113,9 @@ export function YouTubeAudioPlayer({
   active,
   isPlaying,
   videoId,
+  startSeconds = DEFAULT_YOUTUBE_START_SECONDS,
   volume,
+  restartNonce,
   errorMessage,
   onStop,
   onError,
@@ -121,10 +126,12 @@ export function YouTubeAudioPlayer({
   const loadedVideoIdRef = useRef<string | null>(null);
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
+  const startSecondsRef = useRef(startSeconds);
   const onErrorRef = useRef(onError);
 
   isPlayingRef.current = isPlaying;
   volumeRef.current = volume;
+  startSecondsRef.current = startSeconds;
   onErrorRef.current = onError;
 
   const destroyPlayer = () => {
@@ -177,6 +184,7 @@ export function YouTubeAudioPlayer({
             controls: 1,
             rel: 0,
             playsinline: 1,
+            start: startSecondsRef.current,
             loop: 1,
             playlist: videoId,
             origin: window.location.origin,
@@ -186,12 +194,22 @@ export function YouTubeAudioPlayer({
               if (cancelled) return;
               readyRef.current = true;
               event.target.setVolume(Math.round(volumeRef.current * 100));
+              try {
+                event.target.seekTo(startSecondsRef.current, true);
+              } catch {
+                // Ignore seek error before playback buffer is ready
+              }
               if (isPlayingRef.current) {
                 event.target.playVideo();
               }
             },
             onStateChange: (event) => {
               if (event.data === (YT.PlayerState?.ENDED ?? 0) && isPlayingRef.current) {
+                try {
+                  playerRef.current?.seekTo(startSecondsRef.current, true);
+                } catch {
+                  // Ignore seek errors
+                }
                 playerRef.current?.playVideo();
               }
             },
@@ -220,6 +238,19 @@ export function YouTubeAudioPlayer({
     if (!player || !readyRef.current) return;
     player.setVolume(Math.round(volume * 100));
   }, [volume]);
+
+  // Rewind to configured start offset (default 0:02) whenever restartNonce increments
+  useEffect(() => {
+    if (!active || !isPlaying || restartNonce === 0) return;
+    const player = playerRef.current;
+    if (!player || !readyRef.current) return;
+    try {
+      player.seekTo(startSecondsRef.current, true);
+      player.playVideo();
+    } catch {
+      // Ignore seek errors while loading
+    }
+  }, [active, isPlaying, restartNonce]);
 
   if (!active || !isPlaying) return null;
 
