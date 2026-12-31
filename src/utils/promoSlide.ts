@@ -1,4 +1,4 @@
-export const PROMO_SLIDE_SRC = '/assets/aistudio/Backdrop___3_x_2_m____Presentation__71cfec4f.png';
+export const PROMO_SLIDE_SRC = '/assets/aistudio/Backdrop___3_x_2_m____Presentation___1__cb05189a.png';
 export const PROMO_SLIDE_ALT = 'Hotel Ciputra Jakarta — Back to School Class of 2027';
 export const PROMO_SLIDE_DURATION_SECONDS = 25;
 export const PROMO_SLIDE_DURATION_MS = PROMO_SLIDE_DURATION_SECONDS * 1000;

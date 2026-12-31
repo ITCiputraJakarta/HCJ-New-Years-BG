@@ -418,7 +418,7 @@ export function SettingsDrawer({
               <img
                 src={PROMO_SLIDE_SRC}
                 alt={PROMO_SLIDE_ALT}
-                className="aspect-video w-full object-contain"
+                className="aspect-video w-full object-cover object-center"
               />
             </div>
 

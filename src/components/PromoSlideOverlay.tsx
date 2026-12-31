@@ -24,7 +24,7 @@ export function PromoSlideOverlay({
       data-testid="promo-slide-overlay"
       data-visible={isVisible ? 'true' : 'false'}
       aria-hidden={!isVisible}
-      className={`fixed inset-0 z-35 flex items-center justify-center bg-[#0B2340] transition-opacity duration-700 ${
+      className={`fixed inset-0 z-35 h-dvh w-screen overflow-hidden bg-[#0B2340] transition-opacity duration-700 ${
         isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       onClick={(e) => e.stopPropagation()}
@@ -34,7 +34,7 @@ export function PromoSlideOverlay({
         alt={PROMO_SLIDE_ALT}
         decoding="async"
         loading="eager"
-        className="h-full w-full select-none object-contain"
+        className="block h-full w-full select-none object-cover object-center"
         draggable={false}
       />
 
