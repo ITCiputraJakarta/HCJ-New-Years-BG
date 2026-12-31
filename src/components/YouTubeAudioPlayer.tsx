@@ -163,7 +163,7 @@ export function YouTubeAudioPlayer({
     if (playerRef.current && readyRef.current) {
       if (loadedVideoIdRef.current !== videoId) {
         loadedVideoIdRef.current = videoId;
-        playerRef.current.loadVideoById({ videoId });
+        playerRef.current.loadVideoById({ videoId, startSeconds: startSecondsRef.current });
       }
       playerRef.current.setVolume(Math.round(volumeRef.current * 100));
       playerRef.current.playVideo();

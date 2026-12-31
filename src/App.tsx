@@ -10,6 +10,7 @@ import {
 import { CountdownDisplay } from './components/CountdownDisplay';
 import { FireworksCanvas, type FireworksCanvasHandle } from './components/FireworksCanvas';
 import { PresentView } from './components/PresentView';
+import { PromoSlideOverlay } from './components/PromoSlideOverlay';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { YouTubeAudioPlayer, preloadYouTubeIframeApi } from './components/YouTubeAudioPlayer';
 import {
@@ -37,6 +38,10 @@ import {
   resolveMusicButtonMode,
   shouldAutoStartMusicOnFinalTen,
 } from './utils/musicTrigger';
+import {
+  PROMO_SLIDE_DURATION_MS,
+  computePromoSlideState,
+} from './utils/promoSlide';
 
 export default function App() {
   const isPresentMode =
@@ -83,6 +88,16 @@ function OperatorApp() {
   const [autoSyncToTv, setAutoSyncToTv] = useState(false);
   const [lastPushNotice, setLastPushNotice] = useState<string | null>(null);
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
+  const [promoAnchorMs, setPromoAnchorMs] = useState<number>(() => Date.now());
+  const [promoManualUntilMs, setPromoManualUntilMs] = useState<number | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('slide') === '1') {
+        return Date.now() + PROMO_SLIDE_DURATION_MS;
+      }
+    }
+    return null;
+  });
 
   const fireworksRef = useRef<FireworksCanvasHandle | null>(null);
   const audioRef = useRef<GalaAudioEngine | null>(null);
@@ -185,7 +200,13 @@ function OperatorApp() {
 
   const pushCurrentStateToTv = useCallback(() => {
     syncSeqRef.current += 1;
-    const payload = buildPresentSnapshot(settings, testTargetMs, syncSeqRef.current);
+    const payload = buildPresentSnapshot(
+      settings,
+      testTargetMs,
+      syncSeqRef.current,
+      Date.now(),
+      { anchorMs: promoAnchorMs, manualUntilMs: promoManualUntilMs }
+    );
     publishedSnapshotRef.current = payload;
     transportRef.current?.post({ type: 'SYNC_STATE', payload });
     showPushFeedback(
@@ -193,7 +214,7 @@ function OperatorApp() {
         ? 'Tampilan berhasil dikirim ke layar TV.'
         : 'Tampilan disimpan. Buka Tab Present (TV) untuk menampilkannya.'
     );
-  }, [settings, testTargetMs, isTvConnected, showPushFeedback]);
+  }, [settings, testTargetMs, isTvConnected, showPushFeedback, promoAnchorMs, promoManualUntilMs]);
 
   const handleFireSalvoOnTv = useCallback(() => {
     if (!isTvConnected) {
@@ -211,7 +232,9 @@ function OperatorApp() {
       const initial = buildPresentSnapshot(
         { ...settings, previewCelebration: false },
         null,
-        syncSeqRef.current
+        syncSeqRef.current,
+        Date.now(),
+        { anchorMs: promoAnchorMs, manualUntilMs: null }
       );
       publishedSnapshotRef.current = initial;
       transportRef.current?.post({ type: 'SYNC_STATE', payload: initial });
@@ -223,10 +246,16 @@ function OperatorApp() {
   useEffect(() => {
     if (!autoSyncToTv) return;
     syncSeqRef.current += 1;
-    const payload = buildPresentSnapshot(settings, testTargetMs, syncSeqRef.current);
+    const payload = buildPresentSnapshot(
+      settings,
+      testTargetMs,
+      syncSeqRef.current,
+      Date.now(),
+      { anchorMs: promoAnchorMs, manualUntilMs: promoManualUntilMs }
+    );
     publishedSnapshotRef.current = payload;
     transportRef.current?.post({ type: 'SYNC_STATE', payload });
-  }, [autoSyncToTv, settings, testTargetMs]);
+  }, [autoSyncToTv, settings, testTargetMs, promoAnchorMs, promoManualUntilMs]);
 
   // Live clock tick every 100ms for crisp second transitions at 10..01 -> 00:00:00
   useEffect(() => {
@@ -284,6 +313,36 @@ function OperatorApp() {
   const isCelebration = settings.previewCelebration || snapshot.isComplete;
   const isTestActive = testTargetMs !== null || settings.previewCelebration;
   const prevCelebrationRef = useRef(isCelebration);
+
+  const promoSlideState = useMemo(
+    () =>
+      computePromoSlideState({
+        enabled: settings.promoSlideEnabled,
+        clockIntervalSeconds: settings.promoSlideIntervalSeconds,
+        nowMs,
+        activeTargetMs,
+        isCelebration,
+        cycleAnchorMs: promoAnchorMs,
+        manualShowUntilMs: promoManualUntilMs,
+      }),
+    [
+      settings.promoSlideEnabled,
+      settings.promoSlideIntervalSeconds,
+      nowMs,
+      activeTargetMs,
+      isCelebration,
+      promoAnchorMs,
+      promoManualUntilMs,
+    ]
+  );
+
+  // Clear expired or locked manual slide timestamps cleanly so re-unlocking never resurrects stale state
+  useEffect(() => {
+    if (promoManualUntilMs === null) return;
+    if (promoSlideState.isLockedToClock || nowMs >= promoManualUntilMs) {
+      setPromoManualUntilMs(null);
+    }
+  }, [promoManualUntilMs, promoSlideState.isLockedToClock, nowMs]);
 
   const parsedYoutube = useMemo(
     () => parseYouTubeVideo(settings.youtubeUrl),
@@ -358,7 +417,25 @@ function OperatorApp() {
     if (partial.autoStartMusicOnFinalTen === false) {
       setIsMusicArmed(false);
     }
+    if (partial.promoSlideEnabled === true || typeof partial.promoSlideIntervalSeconds === 'number') {
+      setPromoAnchorMs(Date.now());
+    }
     setSettings((prev) => ({ ...prev, ...partial }));
+  }, []);
+
+  const handleTriggerPromoSlide = useCallback(() => {
+    const freshNow = Date.now();
+    const realRemaining = activeTargetMs - freshNow;
+    if (isCelebration || realRemaining <= 30 * 60 * 1000) return;
+    const until = freshNow + PROMO_SLIDE_DURATION_MS;
+    setPromoManualUntilMs(until);
+    setPromoAnchorMs(until);
+    setIsSettingsOpen(false);
+  }, [activeTargetMs, isCelebration]);
+
+  const handleDismissPromoSlide = useCallback(() => {
+    setPromoManualUntilMs(null);
+    setPromoAnchorMs(Date.now());
   }, []);
 
   const musicButtonMode = resolveMusicButtonMode({
@@ -450,6 +527,7 @@ function OperatorApp() {
     const freshNow = Date.now();
     const newTestTarget = computeTestTargetMs(freshNow, 10);
     setNowMs(freshNow);
+    setPromoManualUntilMs(null);
     setSettings((prev) => ({ ...prev, previewCelebration: false }));
     setTestTargetMs(newTestTarget);
     setIsSettingsOpen(false);
@@ -461,7 +539,7 @@ function OperatorApp() {
         setYoutubeError('Tautan YouTube belum valid. Perbaiki di Pengaturan atau pilih Gala Klasik.');
       } else {
         setYoutubeError(null);
-        // Always restart from 0:00 on every 10-second test click
+        // Always restart from 0:02 on every 10-second test click
         setMusicRestartNonce((n) => n + 1);
         audioRef.current?.restartFromStart();
         setIsMusicPlaying(true);
@@ -470,6 +548,7 @@ function OperatorApp() {
   }, [settings.autoStartMusicOnFinalTen, settings.musicMood, parsedYoutube]);
 
   const handlePreviewCelebration = useCallback(() => {
+    setPromoManualUntilMs(null);
     setTestTargetMs(null);
     setSettings((prev) => ({ ...prev, previewCelebration: true }));
     setIsSettingsOpen(false);
@@ -482,6 +561,8 @@ function OperatorApp() {
 
   const handleExitPreview = useCallback(() => {
     hasAutoStartedForTargetRef.current = null;
+    setPromoManualUntilMs(null);
+    setPromoAnchorMs(Date.now());
     setTestTargetMs(null);
     setSettings((prev) => ({ ...prev, previewCelebration: false }));
 
@@ -574,6 +655,8 @@ function OperatorApp() {
     audioRef.current?.pause();
     audioRef.current?.setCustomTrack(null);
     hasAutoStartedForTargetRef.current = null;
+    setPromoManualUntilMs(null);
+    setPromoAnchorMs(Date.now());
     setIsMusicPlaying(false);
     setIsMusicArmed(false);
     setCustomAudioName(null);
@@ -584,12 +667,18 @@ function OperatorApp() {
     setSettings(DEFAULT_SETTINGS);
   }, []);
 
-  // Convenient keyboard shortcuts for event operators (M: Music, F: Fullscreen, Space: Fireworks)
+  // Convenient keyboard shortcuts for event operators (M: Music, F: Fullscreen, Space: Fireworks, Escape: Close slide)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const targetTag = (event.target as HTMLElement | null)?.tagName;
       if (targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT') return;
       if (isSettingsOpen) return;
+
+      if (event.key === 'Escape' && promoSlideState.isVisible) {
+        event.preventDefault();
+        handleDismissPromoSlide();
+        return;
+      }
 
       const key = event.key.toLowerCase();
       if (key === 'm') {
@@ -605,12 +694,14 @@ function OperatorApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleFullscreen, handleToggleMusic, isSettingsOpen]);
+  }, [handleDismissPromoSlide, handleToggleFullscreen, handleToggleMusic, isSettingsOpen, promoSlideState.isVisible]);
 
   return (
     <div
       className="relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050811] text-[#F8F4EC]"
       data-state={isCelebration ? 'celebration' : 'countdown'}
+      data-slide-visible={promoSlideState.isVisible ? 'true' : 'false'}
+      data-slide-locked={promoSlideState.isLockedToClock ? 'true' : 'false'}
       onClick={handleStageClick}
     >
       {/* Background Hotel Photography with Zero-Broken-Image fallback */}
@@ -822,6 +913,14 @@ function OperatorApp() {
         </div>
       </footer>
 
+      {/* Full-screen 25s Back to School promo slide (auto-locks to clock <= 30m before midnight) */}
+      <PromoSlideOverlay
+        isVisible={promoSlideState.isVisible}
+        remainingSeconds={promoSlideState.remainingSlideSeconds}
+        isOperator={true}
+        onDismiss={handleDismissPromoSlide}
+      />
+
       {/* Operator-only YouTube background music player (never shown on TV Present view) */}
       {parsedYoutube && (
         <YouTubeAudioPlayer
@@ -870,6 +969,12 @@ function OperatorApp() {
         onPushToTv={pushCurrentStateToTv}
         onFireSalvoOnTv={handleFireSalvoOnTv}
         lastPushNotice={lastPushNotice}
+        isPromoSlideVisible={promoSlideState.isVisible}
+        isPromoLockedToClock={promoSlideState.isLockedToClock}
+        promoRemainingSeconds={promoSlideState.remainingSlideSeconds}
+        promoNextInSeconds={promoSlideState.nextSlideInSeconds}
+        onTriggerPromoSlide={handleTriggerPromoSlide}
+        onDismissPromoSlide={handleDismissPromoSlide}
       />
     </div>
   );

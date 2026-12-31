@@ -3,6 +3,7 @@ import {
   HOTEL_PHOTO_PRESETS,
   type CountdownSettings,
 } from '../data/presets';
+import { sanitizePromoIntervalSeconds } from './promoSlide';
 
 const STORAGE_KEY = 'hc_ny_countdown_settings_v1';
 
@@ -78,6 +79,15 @@ export function loadSettings(): CountdownSettings {
         ? parsed.autoStartMusicOnFinalTen
         : DEFAULT_SETTINGS.autoStartMusicOnFinalTen;
 
+    const safePromoSlideEnabled =
+      typeof parsed.promoSlideEnabled === 'boolean'
+        ? parsed.promoSlideEnabled
+        : DEFAULT_SETTINGS.promoSlideEnabled;
+
+    const safePromoSlideInterval = sanitizePromoIntervalSeconds(
+      parsed.promoSlideIntervalSeconds
+    );
+
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
@@ -88,6 +98,8 @@ export function loadSettings(): CountdownSettings {
       musicMood: safeMusicMood,
       youtubeUrl: safeYoutubeUrl,
       autoStartMusicOnFinalTen: safeAutoStartMusic,
+      promoSlideEnabled: safePromoSlideEnabled,
+      promoSlideIntervalSeconds: safePromoSlideInterval,
       volume: safeVolume,
       // Always start outside preview mode on fresh reload so the live countdown is shown
       previewCelebration: false,

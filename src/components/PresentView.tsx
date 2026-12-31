@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CountdownDisplay } from './CountdownDisplay';
 import { FireworksCanvas, type FireworksCanvasHandle } from './FireworksCanvas';
+import { PromoSlideOverlay } from './PromoSlideOverlay';
 import { DEFAULT_SETTINGS, HOTEL_PHOTO_PRESETS } from '../data/presets';
 import { computeCountdown, getNextNewYearTarget } from '../utils/countdown';
 import {
@@ -10,6 +11,10 @@ import {
   shouldAcceptSnapshot,
   type PresentStateSnapshot,
 } from '../utils/presentSync';
+import {
+  DEFAULT_PROMO_CLOCK_INTERVAL_SECONDS,
+  computePromoSlideState,
+} from '../utils/promoSlide';
 import { loadSettings } from '../utils/storage';
 
 /**
@@ -36,6 +41,7 @@ export function PresentView() {
   );
 
   const fireworksRef = useRef<FireworksCanvasHandle | null>(null);
+  const initialAnchorRef = useRef<number>(Date.now());
   const lastUpdatedAtRef = useRef<number>(state.updatedAt);
   const lastSeqRef = useRef<number>(state.seq);
   const prevTimezoneRef = useRef(state.timezone);
@@ -137,6 +143,29 @@ export function PresentView() {
 
   const isCelebration = state.previewCelebration || snapshot.isComplete;
 
+  const promoSlideState = useMemo(
+    () =>
+      computePromoSlideState({
+        enabled: state.promoSlideEnabled ?? DEFAULT_SETTINGS.promoSlideEnabled,
+        clockIntervalSeconds:
+          state.promoSlideIntervalSeconds ?? DEFAULT_PROMO_CLOCK_INTERVAL_SECONDS,
+        nowMs,
+        activeTargetMs,
+        isCelebration,
+        cycleAnchorMs: state.promoSlideAnchorMs ?? initialAnchorRef.current,
+        manualShowUntilMs: state.promoSlideManualUntilMs ?? null,
+      }),
+    [
+      state.promoSlideEnabled,
+      state.promoSlideIntervalSeconds,
+      state.promoSlideAnchorMs,
+      state.promoSlideManualUntilMs,
+      nowMs,
+      activeTargetMs,
+      isCelebration,
+    ]
+  );
+
   const activePreset = useMemo(
     () => HOTEL_PHOTO_PRESETS.find((p) => p.id === state.photoId) ?? HOTEL_PHOTO_PRESETS[0],
     [state.photoId]
@@ -163,6 +192,8 @@ export function PresentView() {
       className="relative flex h-dvh w-screen cursor-default flex-col overflow-hidden bg-[#050811] text-[#F8F4EC]"
       data-mode="present"
       data-state={isCelebration ? 'celebration' : 'countdown'}
+      data-slide-visible={promoSlideState.isVisible ? 'true' : 'false'}
+      data-slide-locked={promoSlideState.isLockedToClock ? 'true' : 'false'}
       onClick={handleStageClick}
     >
       {/* Background Hotel Photography */}
@@ -261,6 +292,13 @@ export function PresentView() {
           isCelebration={isCelebration}
         />
       </main>
+
+      {/* Pure full-screen 25s Back to School promo slide (zero buttons/overlays on TV) */}
+      <PromoSlideOverlay
+        isVisible={promoSlideState.isVisible}
+        remainingSeconds={promoSlideState.remainingSlideSeconds}
+        isOperator={false}
+      />
     </div>
   );
 }

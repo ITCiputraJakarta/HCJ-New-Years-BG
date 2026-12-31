@@ -21,6 +21,12 @@ import {
   type MusicMoodId,
 } from '../data/presets';
 import { TIMEZONE_OPTIONS, type TimezoneId } from '../utils/countdown';
+import {
+  PROMO_INTERVAL_OPTIONS,
+  PROMO_SLIDE_ALT,
+  PROMO_SLIDE_DURATION_SECONDS,
+  PROMO_SLIDE_SRC,
+} from '../utils/promoSlide';
 import { DEFAULT_YOUTUBE_TITLE, DEFAULT_YOUTUBE_URL, parseYouTubeVideo } from '../utils/youtube';
 
 interface SettingsDrawerProps {
@@ -53,6 +59,12 @@ interface SettingsDrawerProps {
   onPushToTv: () => void;
   onFireSalvoOnTv: () => void;
   lastPushNotice: string | null;
+  isPromoSlideVisible: boolean;
+  isPromoLockedToClock: boolean;
+  promoRemainingSeconds: number;
+  promoNextInSeconds: number | null;
+  onTriggerPromoSlide: () => void;
+  onDismissPromoSlide: () => void;
 }
 
 const INTENSITY_OPTIONS: Array<{ id: FireworkIntensity; label: string }> = [
@@ -91,6 +103,12 @@ export function SettingsDrawer({
   onPushToTv,
   onFireSalvoOnTv,
   lastPushNotice,
+  isPromoSlideVisible,
+  isPromoLockedToClock,
+  promoRemainingSeconds,
+  promoNextInSeconds,
+  onTriggerPromoSlide,
+  onDismissPromoSlide,
 }: SettingsDrawerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSlotIdRef = useRef<string | null>(null);
@@ -375,6 +393,103 @@ export function SettingsDrawer({
                 className="h-4 w-4 accent-[#D4AF37]"
               />
             </label>
+          </section>
+
+          <hr className="border-[#F8F4EC]/12" />
+
+          {/* Section 2: Slide Promosi (25 Detik) */}
+          <section className="space-y-3.5" aria-labelledby="promo-slide-section-title">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="promo-slide-section-title" className="text-sm font-semibold tracking-[0.02em] text-[#E5C87B]">
+                Slide Backdrop ({PROMO_SLIDE_DURATION_SECONDS} Detik)
+              </h3>
+              <span className="text-[11px] font-medium text-[#E5DFD2]/85">
+                {isPromoLockedToClock
+                  ? 'Terkunci di jam'
+                  : isPromoSlideVisible
+                    ? `Tampil (${promoRemainingSeconds} dtk)`
+                    : settings.promoSlideEnabled
+                      ? 'Aktif'
+                      : 'Nonaktif'}
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-sm border border-[#F8F4EC]/15 bg-[#0B2340]">
+              <img
+                src={PROMO_SLIDE_SRC}
+                alt={PROMO_SLIDE_ALT}
+                className="aspect-video w-full object-contain"
+              />
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#E5DFD2]/85">
+              Slide tampil penuh <span className="font-medium text-[#F8F4EC]">{PROMO_SLIDE_DURATION_SECONDS} detik</span> lalu kembali ke tampilan jam. Saat <span className="font-medium text-[#F8F4EC]">30 menit</span> sebelum pergantian tahun, layar otomatis tetap di tampilan jam.
+            </p>
+
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 text-sm text-[#E5DFD2]">
+              <span>Tampilkan otomatis sebelum 23:30</span>
+              <input
+                type="checkbox"
+                checked={settings.promoSlideEnabled}
+                onChange={(e) => onUpdate({ promoSlideEnabled: e.target.checked })}
+                className="h-4 w-4 accent-[#D4AF37]"
+              />
+            </label>
+
+            <div className="space-y-2">
+              <span className="block text-xs text-[#E5DFD2]">Jeda tampilan jam sebelum slide muncul</span>
+              <div className="grid grid-cols-4 gap-2">
+                {PROMO_INTERVAL_OPTIONS.map((opt) => {
+                  const active = settings.promoSlideIntervalSeconds === opt.seconds;
+                  return (
+                    <button
+                      key={opt.seconds}
+                      type="button"
+                      onClick={() => onUpdate({ promoSlideIntervalSeconds: opt.seconds })}
+                      className={`min-h-[38px] cursor-pointer rounded-sm border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#E5C87B] ${
+                        active
+                          ? 'border-[#E5C87B] bg-[#D4AF37]/15 text-[#F8F4EC]'
+                          : 'border-[#F8F4EC]/15 text-[#C7C2B6] hover:border-[#F8F4EC]/35 hover:text-[#F8F4EC]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {isPromoSlideVisible ? (
+                <button
+                  type="button"
+                  onClick={onDismissPromoSlide}
+                  className="flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-sm border border-[#E5C87B]/75 bg-[#D4AF37]/20 px-4 py-2 text-xs font-medium text-[#FFFBF0] transition-colors hover:bg-[#D4AF37]/35 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  Kembali ke Tampilan Jam ({promoRemainingSeconds} dtk)
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPromoLockedToClock}
+                  onClick={onTriggerPromoSlide}
+                  className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#E5C87B]/75 bg-[#D4AF37]/20 px-4 py-2 text-xs font-medium text-[#FFFBF0] transition-colors hover:bg-[#D4AF37]/35 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-[#D4AF37]/20 focus-visible:outline-2 focus-visible:outline-[#E5C87B]"
+                >
+                  <Play className="h-3.5 w-3.5 text-[#F3DC99]" />
+                  <span>Tampilkan Slide Sekarang ({PROMO_SLIDE_DURATION_SECONDS} Detik)</span>
+                </button>
+              )}
+
+              <p className="text-[11px] leading-relaxed text-[#C7C2B6]/85">
+                {isPromoLockedToClock
+                  ? 'Terkunci di tampilan jam karena kurang dari 30 menit menuju pergantian tahun (atau mode uji sedang aktif).'
+                  : isPromoSlideVisible
+                    ? `Slide tampil penuh dan akan kembali otomatis ke jam dalam ${promoRemainingSeconds} detik.`
+                    : settings.promoSlideEnabled && promoNextInSeconds !== null
+                      ? `Slide berikutnya akan muncul otomatis dalam ${promoNextInSeconds} detik.`
+                      : 'Rotasi otomatis slide sedang nonaktif.'}
+              </p>
+            </div>
           </section>
 
           <hr className="border-[#F8F4EC]/12" />

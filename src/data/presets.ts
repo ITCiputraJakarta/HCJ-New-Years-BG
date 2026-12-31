@@ -1,4 +1,5 @@
 import type { TimezoneId } from '../utils/countdown';
+import { DEFAULT_PROMO_CLOCK_INTERVAL_SECONDS } from '../utils/promoSlide';
 import { DEFAULT_YOUTUBE_URL } from '../utils/youtube';
 
 export interface HotelPhotoPreset {
@@ -82,6 +83,8 @@ export interface CountdownSettings {
   youtubeUrl: string;
   autoStartMusicOnFinalTen: boolean;
   volume: number;
+  promoSlideEnabled: boolean;
+  promoSlideIntervalSeconds: number;
   previewCelebration: boolean;
 }
 
@@ -100,5 +103,7 @@ export const DEFAULT_SETTINGS: CountdownSettings = {
   youtubeUrl: DEFAULT_YOUTUBE_URL,
   autoStartMusicOnFinalTen: true,
   volume: 0.55,
+  promoSlideEnabled: true,
+  promoSlideIntervalSeconds: DEFAULT_PROMO_CLOCK_INTERVAL_SECONDS,
   previewCelebration: false,
 };

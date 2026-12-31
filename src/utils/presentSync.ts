@@ -16,6 +16,10 @@ export interface PresentStateSnapshot {
   fireworkIntensity: FireworkIntensity;
   previewCelebration: boolean;
   testTargetMs: number | null;
+  promoSlideEnabled?: boolean;
+  promoSlideIntervalSeconds?: number;
+  promoSlideAnchorMs?: number;
+  promoSlideManualUntilMs?: number | null;
   /** Epoch ms of when the operator pushed this snapshot */
   updatedAt: number;
   /** Monotonic sequence counter to reject out-of-order messages */
@@ -42,7 +46,11 @@ export function buildPresentSnapshot(
   settings: CountdownSettings,
   testTargetMs: number | null,
   seq: number,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  promoMeta?: {
+    anchorMs?: number;
+    manualUntilMs?: number | null;
+  }
 ): PresentStateSnapshot {
   return {
     hotelName: settings.hotelName,
@@ -56,6 +64,16 @@ export function buildPresentSnapshot(
     fireworkIntensity: settings.fireworkIntensity,
     previewCelebration: settings.previewCelebration,
     testTargetMs: typeof testTargetMs === 'number' && Number.isFinite(testTargetMs) ? testTargetMs : null,
+    promoSlideEnabled: settings.promoSlideEnabled,
+    promoSlideIntervalSeconds: settings.promoSlideIntervalSeconds,
+    promoSlideAnchorMs:
+      typeof promoMeta?.anchorMs === 'number' && Number.isFinite(promoMeta.anchorMs)
+        ? promoMeta.anchorMs
+        : nowMs,
+    promoSlideManualUntilMs:
+      typeof promoMeta?.manualUntilMs === 'number' && Number.isFinite(promoMeta.manualUntilMs)
+        ? promoMeta.manualUntilMs
+        : null,
     updatedAt: nowMs,
     seq,
   };
